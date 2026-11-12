@@ -4,7 +4,7 @@ import { getLab } from "@/lib/labs";
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-8 pt-8 pb-6">
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-4 pt-6 pb-5 md:px-8 md:pt-8 md:pb-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-muted">{description}</p>}

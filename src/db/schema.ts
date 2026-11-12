@@ -129,5 +129,134 @@ export const trainingJobs = sqliteTable("training_jobs", {
   finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
 });
 
+/* ------------------------------------------------------------------ */
+/* Runs                                                                */
+/* ------------------------------------------------------------------ */
+
+export type RunStatus = "queued" | "running" | "completed" | "cancelled" | "budget_stopped" | "interrupted" | "failed";
+export type ItemStatus = "pending" | "running" | "done" | "error";
+
+export interface RunSpec {
+  suiteIds: string[];
+  modelIds: string[];
+  repeats: number;
+  /** Overrides the suite defaults when set. */
+  temperature?: number;
+  maxOutputTokens?: number;
+  /** USD. The run stops before any call that could take it past this. */
+  budgetCap: number;
+}
+
+export const runs = sqliteTable("runs", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  status: text("status").$type<RunStatus>().notNull(),
+  spec: text("spec", { mode: "json" }).$type<RunSpec>().notNull(),
+  /** The suites exactly as they were when the run was created. */
+  suites: text("suites", { mode: "json" }).$type<unknown[]>().notNull(),
+  estimate: text("estimate", { mode: "json" }).$type<unknown>(),
+  /** What this run actually paid (cached answers are free). */
+  charged: real("charged").notNull().default(0),
+  itemCount: integer("item_count").notNull().default(0),
+  stopReason: text("stop_reason"),
+  /** Written every few seconds while a process is executing the run. */
+  heartbeatAt: integer("heartbeat_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  startedAt: integer("started_at", { mode: "timestamp_ms" }),
+  finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+});
+
+export const runItems = sqliteTable(
+  "run_items",
+  {
+    id: text("id").primaryKey(),
+    runId: text("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    suiteId: text("suite_id").notNull(),
+    caseId: text("case_id").notNull(),
+    modelId: text("model_id").notNull(),
+    repeat: integer("repeat").notNull(),
+    status: text("status").$type<ItemStatus>().notNull(),
+    cacheKey: text("cache_key").notNull(),
+    cached: integer("cached", { mode: "boolean" }).notNull().default(false),
+    /** Most this call could cost (full output token limit), held against the budget while it runs. */
+    estWorstCost: real("est_worst_cost"),
+    output: text("output"),
+    finishReason: text("finish_reason"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    reasoningTokens: integer("reasoning_tokens"),
+    /** What the task costs this model (shown in results, even when cached). */
+    cost: real("cost"),
+    /** What this run paid for it: 0 when the answer came from the cache. */
+    charged: real("charged"),
+    latencyMs: integer("latency_ms"),
+    ttftMs: integer("ttft_ms"),
+    tokensPerSec: real("tokens_per_sec"),
+    /** Weighted grader score, 0–1. */
+    score: real("score"),
+    error: text("error"),
+    startedAt: integer("started_at", { mode: "timestamp_ms" }),
+    finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("run_items_run_idx").on(t.runId), index("run_items_model_suite_idx").on(t.modelId, t.suiteId)],
+);
+
+export const scores = sqliteTable(
+  "scores",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => runItems.id, { onDelete: "cascade" }),
+    runId: text("run_id").notNull(),
+    graderId: text("grader_id").notNull(),
+    graderType: text("grader_type").notNull(),
+    weight: real("weight").notNull().default(1),
+    score: real("score").notNull(),
+    pass: integer("pass", { mode: "boolean" }).notNull(),
+    details: text("details", { mode: "json" }).$type<Record<string, unknown>>(),
+    /** For LLM judges. */
+    cost: real("cost").notNull().default(0),
+  },
+  (t) => [index("scores_item_idx").on(t.itemId), index("scores_run_idx").on(t.runId)],
+);
+
+export const responseCache = sqliteTable("response_cache", {
+  key: text("key").primaryKey(),
+  modelId: text("model_id").notNull(),
+  output: text("output").notNull(),
+  finishReason: text("finish_reason"),
+  inputTokens: integer("input_tokens"),
+  outputTokens: integer("output_tokens"),
+  reasoningTokens: integer("reasoning_tokens"),
+  latencyMs: integer("latency_ms"),
+  ttftMs: integer("ttft_ms"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+/** Every billed call, for daily and monthly caps and the spending charts. */
+export const spendLedger = sqliteTable(
+  "spend_ledger",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    at: integer("at", { mode: "timestamp_ms" }).notNull(),
+    runId: text("run_id"),
+    modelId: text("model_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    kind: text("kind").$type<"model" | "judge">().notNull(),
+    cost: real("cost").notNull(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+  },
+  (t) => [index("spend_ledger_at_idx").on(t.at)],
+);
+
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" }).$type<unknown>().notNull(),
+});
+
 export type ModelRow = typeof models.$inferSelect;
 export type NewModelRow = typeof models.$inferInsert;

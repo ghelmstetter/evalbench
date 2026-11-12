@@ -1,0 +1,45 @@
+# A tiny, cheap suite for checking that models and the run engine work.
+# Each run of this suite costs fractions of a cent on most models.
+id: smoke-test
+name: Smoke test
+description: Five quick questions with one right answer each. Use it to check a model works before spending on bigger suites.
+category: general
+defaults:
+  system: Answer in as few words as possible.
+  temperature: 0
+  maxOutputTokens: 256
+  expectedOutputTokens: 20
+
+graders:
+  - type: contains
+    value: "{{expected}}"
+
+cases:
+  - id: capital
+    prompt: What is the capital of {{country}}?
+    vars: { country: France }
+    expected: Paris
+
+  - id: arithmetic
+    prompt: What is 17 × 23? Reply with the number only.
+    expected: "391"
+    graders:
+      - type: regex
+        pattern: "^\\s*391\\.?\\s*$"
+        weight: 0.5
+
+  - id: reverse
+    prompt: Spell the word "evaluation" backwards, as one word.
+    expected: noitaulave
+
+  - id: odd-one-out
+    prompt: "Which of these is not a planet: Mars, Venus, Pluto, Jupiter?"
+    expected: Pluto
+
+  - id: count-letters
+    prompt: How many times does the letter r appear in "strawberry"? Reply with the number only.
+    expected: "3"
+    graders:
+      - type: word-count
+        max: 3
+        weight: 0.5

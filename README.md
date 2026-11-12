@@ -14,23 +14,53 @@ npm run dev
 
 Open http://localhost:3000, go to **Models** and press **Refresh all**. OpenRouter's public catalog loads even with no keys, and every provider you have a key for adds its own model list.
 
+To try a run without spending anything, go to **New run**, pick the **Smoke test** suite and the free **Mock** models, and start it.
+
 On Windows PowerShell, use `npm.cmd` if script execution is disabled.
 
-## How keys are handled
+## Spending controls
 
-- Keys live only in `.env.local`, which is git-ignored.
-- They're read by the server and never sent to the browser.
-- The Providers page shows which keys are set, never their values.
+- **Estimates before you start:** the likely cost (from past answer lengths, or the suite's typical length) and the worst case (every answer hitting its length limit), per model and per suite.
+- **Hard caps:** before each call, Evalbench sets aside the most that call could cost and won't start it if that could break a limit. Limits are per run, per model, per day and per month (set them in **Settings**).
+- **Approval threshold:** runs likely to cost more than this need a second confirmation.
+- **Caching:** an identical request (same model, prompt, settings and repeat number) is answered from the cache for free.
+- **Resume:** a run that stops at a limit keeps its results. Raise the cap and resume to finish it. Resuming also retries tasks that failed.
+
+Prices come from each provider or from OpenRouter's catalog, and can be corrected on the Models page. Most provider dashboards also let you set a spending limit on your account, which is a good backstop.
+
+## Command line
+
+The same engine, database and limits, from a terminal:
+
+```bash
+npm run eval -- suites
+npm run eval -- models claude
+npm run eval -- estimate --suite smoke-test --models mock:oracle,mock:echo
+npm run eval -- run --suite smoke-test --models mock:oracle,mock:echo --repeats 3 --cap 1
+npm run eval -- resume <runId> --cap 2
+npm run eval -- show <runId>
+```
+
+Runs started from the command line show up live in the app too.
+
+## Writing suites
+
+Suites are YAML files in [`suites/`](suites/README.md). See that folder's README for the format and the graders available.
+
+## How keys and data are handled
+
+- Keys live only in `.env.local`, which is git-ignored. They're read by the server and never sent to the browser.
+- Results live in a SQLite database outside the project folder: `%APPDATA%\evalbench\harness.db` on Windows, `~/Library/Application Support/evalbench/` on macOS, `~/.local/share/evalbench/` on Linux. Set `HARNESS_DB_FILE` to move it.
 
 ## Status
 
 | # | Milestone | State |
 |---|---|---|
 | 1 | Skeleton: app shell, database, providers, automatic model discovery | Done |
-| 2 | Run engine: suite files, run grid, caching, cost and latency tracking | Next |
-| 3 | Graders: deterministic checks, AI-tell detector, LLM judge panel, code sandbox | |
+| 2 | Run engine: suite files, run grid, caching, cost and latency tracking, spending limits, command line | Done |
+| 3 | Graders: AI-tell detector, LLM judge panel, code sandbox (needs Docker Desktop) | Next |
 | 4 | Starter suites: coding, cover letters, creative writing, image generation | |
-| 5 | Core UI: model and suite pickers, live run view, leaderboard, output viewer | |
+| 5 | Results: leaderboard, comparisons, output viewer | |
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | |
 | 7 | Arena: blind A/B voting with Elo | |
 | 8 | Suite editor | |
@@ -39,9 +69,9 @@ On Windows PowerShell, use `npm.cmd` if script execution is disabled.
 
 ## Stack
 
-Next.js 16 (App Router), TypeScript, Tailwind CSS 4, SQLite through libSQL and Drizzle ORM. Charts will use Apache ECharts.
+Next.js 16 (App Router), TypeScript, Tailwind CSS 4, the Vercel AI SDK for model calls, SQLite through libSQL and Drizzle ORM. Charts will use Apache ECharts.
 
-The database is a single file at `data/harness.db`, created and migrated on first run. After changing `src/db/schema.ts`, run `npx drizzle-kit generate` to add a migration.
+After changing `src/db/schema.ts`, run `npx drizzle-kit generate` to add a migration. It's applied automatically on the next request.
 
 ## License
 

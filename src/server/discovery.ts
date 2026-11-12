@@ -5,6 +5,7 @@ import type { Modality, ModelFamily, NewModelRow } from "@/db/schema";
 import { detectLab, looksOpenWeight } from "@/lib/labs";
 import { PROVIDERS, type ProviderDef } from "@/lib/providers";
 import { isConfigured, providerBaseUrl, providerKey } from "./env";
+import { MOCK_MODELS } from "./mock-models";
 
 interface Discovered {
   modelId: string;
@@ -307,6 +308,19 @@ async function listFor(p: ProviderDef): Promise<Discovered[]> {
       return fetchOpenRouterCatalog(p);
     case "openai-compatible":
       return listOpenAICompatible(p, key);
+    case "mock":
+      return MOCK_MODELS.map((m) => ({
+        modelId: m.modelId,
+        name: m.name,
+        labHint: "mock",
+        inputModalities: ["text"],
+        outputModalities: ["text"],
+        contextWindow: 32_000,
+        maxOutputTokens: 4096,
+        inputPrice: m.inputPrice,
+        outputPrice: m.outputPrice,
+        description: m.blurb,
+      }));
   }
 }
 

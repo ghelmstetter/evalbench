@@ -2,7 +2,7 @@
  * Providers are who *hosts* a model and takes the API call. Safe to import
  * on the client: it holds env var names, never key values.
  */
-export type ProviderKind = "openai" | "anthropic" | "google" | "openai-compatible" | "together" | "ollama" | "openrouter";
+export type ProviderKind = "openai" | "anthropic" | "google" | "openai-compatible" | "together" | "ollama" | "openrouter" | "mock";
 
 export interface ProviderDef {
   id: string;
@@ -32,6 +32,7 @@ export const PROVIDERS: ProviderDef[] = [
   { id: "fireworks", name: "Fireworks AI", kind: "openai-compatible", keyEnv: "FIREWORKS_API_KEY", defaultBaseUrl: "https://api.fireworks.ai/inference/v1", host: "open-weight-host", keyUrl: "https://fireworks.ai/account/api-keys", blurb: "Open-weight models, plus fine-tuning." },
   { id: "ollama", name: "Ollama", kind: "ollama", baseUrlEnv: "OLLAMA_BASE_URL", defaultBaseUrl: "http://localhost:11434", host: "local", keyUrl: "https://ollama.com/download", blurb: "Models on your own machine. Point OLLAMA_BASE_URL at eluk2 to use its GPU." },
   { id: "lmstudio", name: "LM Studio", kind: "openai-compatible", baseUrlEnv: "LMSTUDIO_BASE_URL", defaultBaseUrl: "http://localhost:1234/v1", host: "local", keyUrl: "https://lmstudio.ai", blurb: "Local models through LM Studio's server." },
+  { id: "mock", name: "Mock models", kind: "mock", defaultBaseUrl: "(built in)", host: "local", blurb: "Free fake models for testing runs, budgets and errors. Turn off with EVALBENCH_MOCK=false." },
 ];
 
 const BY_ID = new Map(PROVIDERS.map((p) => [p.id, p]));

@@ -45,6 +45,7 @@ export const LABS: Lab[] = [
   { id: "thinking-machines", name: "Thinking Machines", color: "#fbbf24", openWeight: false },
   { id: "black-forest-labs", name: "Black Forest Labs", color: "#e5e7eb", openWeight: false },
   { id: "stability", name: "Stability AI", color: "#a855f7", openWeight: true },
+  { id: "mock", name: "Mock (test)", color: "#52525b", openWeight: false },
   { id: "other", name: "Other", color: "#71717a", openWeight: false },
 ];
 
@@ -56,6 +57,7 @@ export function getLab(id: string): Lab {
 
 /** Ordered: first match wins. Tested against the model ID and its OpenRouter author prefix. */
 const LAB_PATTERNS: [RegExp, string][] = [
+  [/^mock$/, "mock"],
   [/^(openai\/)?(gpt|o\d|chatgpt|dall-e|davinci|babbage|codex|sora)/i, "openai"],
   [/gpt-oss/i, "openai"],
   [/claude|anthropic/i, "anthropic"],

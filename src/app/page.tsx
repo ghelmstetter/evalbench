@@ -5,6 +5,10 @@ import { getLab } from "@/lib/labs";
 import { PROVIDERS } from "@/lib/providers";
 import { DEMO_MODE, providerSetups } from "@/server/env";
 import { listModels } from "@/server/models";
+import { dailySpend, spendSummary } from "@/server/budgets";
+import { listRuns } from "@/server/runs";
+import { RunStatusBadge } from "@/components/run-ui";
+import { formatMoney } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +24,10 @@ const MILESTONES = [
   { n: 9, title: "Fine-tune & distill", detail: "Datasets, training jobs, eluk2 and cloud GPU compute" },
   { n: 10, title: "Demo & launch", detail: "Read-only Vercel demo, README, open-source release" },
 ];
-const DONE = 1;
+const DONE = 2;
 
 export default async function Dashboard() {
-  const [models, setups] = await Promise.all([listModels(), Promise.resolve(providerSetups())]);
+  const [models, setups, spend, days, runs] = await Promise.all([listModels(), Promise.resolve(providerSetups()), spendSummary(), dailySpend(30), listRuns(5)]);
   const connected = setups.filter((s) => s.configured && PROVIDERS.find((p) => p.id === s.id)?.host !== "local");
   const runnable = models.filter((m) => m.available && !m.hidden);
   const imageModels = runnable.filter((m) => m.outputModalities.includes("image"));
@@ -37,7 +41,7 @@ export default async function Dashboard() {
     <div className="animate-fade-up">
       <PageHeader title="Dashboard" description="Compare frontier and open-weight models on test suites you write." />
 
-      <div className="space-y-6 p-8">
+      <div className="space-y-6 p-4 md:p-8">
         {!DEMO_MODE && connected.length === 0 && <SetupCard />}
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -47,7 +51,40 @@ export default async function Dashboard() {
           <Stat label="Image generators" value={imageModels.length} hint="models that output images" />
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <SpendCard spend={spend} days={days} />
+          <Card className="p-6">
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-semibold">Recent runs</h2>
+              <Link href="/runs" className="flex items-center gap-1 text-xs text-muted hover:text-fg">
+                All runs <ArrowRight className="size-3" />
+              </Link>
+            </div>
+            {runs.length === 0 ? (
+              <p className="mt-6 text-sm text-faint">
+                No runs yet.{" "}
+                <Link href="/run" className="text-accent-strong hover:underline">
+                  Start one
+                </Link>{" "}
+                with the free mock models to see how it works.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y divide-line">
+                {runs.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/runs/${r.id}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-hover">
+                      <span className="min-w-0 flex-1 truncate text-sm">{r.name}</span>
+                      <RunStatusBadge status={r.status} />
+                      <span className="tabular w-16 text-right text-xs text-muted">{formatMoney(r.charged)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
           <Card className="p-6">
             <div className="flex items-baseline justify-between">
               <h2 className="font-semibold">Runnable models by lab</h2>
@@ -105,6 +142,55 @@ export default async function Dashboard() {
         </div>
       </div>
     </div>
+  );
+}
+
+function SpendCard({ spend, days }: { spend: Awaited<ReturnType<typeof spendSummary>>; days: { day: string; cost: number }[] }) {
+  const max = Math.max(...days.map((d) => d.cost), 1e-9);
+  const meter = (label: string, amount: number, cap: number | null) => {
+    const pct = cap ? Math.min(100, (amount / cap) * 100) : 0;
+    return (
+      <div>
+        <div className="text-xs text-muted">{label}</div>
+        <div className="tabular mt-1 text-2xl font-semibold tracking-tight">
+          {formatMoney(amount)}
+          <span className="text-sm font-normal text-faint"> {cap != null ? `of ${formatMoney(cap)}` : "· no limit"}</span>
+        </div>
+        {cap != null && (
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken">
+            <div className={pct > 85 ? "h-full bg-bad" : pct > 60 ? "h-full bg-warn" : "h-full bg-good"} style={{ width: `${pct}%` }} />
+          </div>
+        )}
+      </div>
+    );
+  };
+  return (
+    <Card className="p-6">
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-semibold">Spending</h2>
+        <Link href="/settings" className="flex items-center gap-1 text-xs text-muted hover:text-fg">
+          Limits <ArrowRight className="size-3" />
+        </Link>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-6">
+        {meter("Today", spend.today, spend.budgets.dailyCap)}
+        {meter("This month", spend.month, spend.budgets.monthlyCap)}
+      </div>
+      <div className="mt-6 flex h-16 items-end gap-[3px]" aria-label="Spending per day, last 30 days">
+        {days.map((d) => (
+          <div
+            key={d.day}
+            title={`${d.day}: ${formatMoney(d.cost)}`}
+            className="flex-1 rounded-t-sm bg-accent/80 transition-colors hover:bg-accent-strong"
+            style={{ height: d.cost > 0 ? `${Math.max(6, (d.cost / max) * 100)}%` : "2px", opacity: d.cost > 0 ? 1 : 0.25 }}
+          />
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] text-faint">
+        <span>30 days ago</span>
+        <span>Today</span>
+      </div>
+    </Card>
   );
 }
 

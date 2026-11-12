@@ -127,7 +127,7 @@ export function ModelBrowser({ initial, demo }: { initial: ModelView[]; demo: bo
   const selectedModel = models.find((m) => m.id === selected) ?? null;
 
   return (
-    <div className="space-y-4 p-8">
+    <div className="space-y-4 p-4 md:p-8">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-64 flex-1">

@@ -15,8 +15,11 @@ export function providerBaseUrl(p: ProviderDef): string {
 }
 
 /** Local providers count as configured; whether they're running shows up at refresh. */
+export const MOCK_ENABLED = process.env.EVALBENCH_MOCK !== "false";
+
 export function isConfigured(p: ProviderDef): boolean {
   if (DEMO_MODE) return false;
+  if (p.kind === "mock") return MOCK_ENABLED;
   return p.host === "local" || !!providerKey(p);
 }
 

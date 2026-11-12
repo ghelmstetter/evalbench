@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Play,
+  History,
   BarChart3,
   Swords,
   ListChecks,
@@ -29,7 +30,8 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   {
     items: [
       { href: "/", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/run", label: "New run", icon: Play, soon: 5 },
+      { href: "/run", label: "New run", icon: Play },
+      { href: "/runs", label: "Runs", icon: History },
       { href: "/results", label: "Results", icon: BarChart3, soon: 5 },
       { href: "/arena", label: "Arena", icon: Swords, soon: 7 },
     ],
@@ -53,22 +55,22 @@ const NAV: { title?: string; items: NavItem[] }[] = [
 
 export function Sidebar({ demo }: { demo: boolean }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
 
   return (
-    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-sunken">
-      <Link href="/" className="flex items-center gap-2.5 px-5 pt-5 pb-6">
+    <aside className="sticky top-0 flex h-screen w-14 shrink-0 flex-col md:w-60 border-r border-line bg-sunken">
+      <Link href="/" className="flex items-center gap-2.5 px-3.5 pt-5 pb-6 md:px-5">
         <Logo />
-        <div className="leading-tight">
+        <div className="hidden leading-tight md:block">
           <div className="text-[15px] font-semibold tracking-tight">Evalbench</div>
           <div className="text-[11px] text-faint">{demo ? "Demo · canned results" : "Local · your keys"}</div>
         </div>
       </Link>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3">
+      <nav className="flex-1 space-y-3 overflow-y-auto px-2 md:space-y-5 md:px-3">
         {NAV.map((section, i) => (
           <div key={i}>
-            {section.title && <div className="mb-1.5 px-2 text-[11px] font-medium tracking-wider text-faint uppercase">{section.title}</div>}
+            {section.title && <div className="mb-1.5 hidden px-2 text-[11px] font-medium tracking-wider text-faint uppercase md:block">{section.title}</div>}
             <ul className="space-y-0.5">
               {section.items.map((item) => {
                 const active = isActive(item.href);
@@ -78,11 +80,11 @@ export function Sidebar({ demo }: { demo: boolean }) {
                     <li key={item.href}>
                       <span
                         className="flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-faint"
-                        title={`Coming in milestone ${item.soon}`}
+                        title={`${item.label}: coming in milestone ${item.soon}`}
                       >
                         <Icon className="size-4" />
-                        <span className="flex-1">{item.label}</span>
-                        <span className="rounded border border-line px-1.5 text-[10px] tracking-wide">SOON</span>
+                        <span className="hidden flex-1 md:inline">{item.label}</span>
+                        <span className="hidden rounded border border-line px-1.5 text-[10px] tracking-wide md:inline">SOON</span>
                       </span>
                     </li>
                   );
@@ -91,13 +93,14 @@ export function Sidebar({ demo }: { demo: boolean }) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      title={item.label}
                       className={cn(
                         "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
                         active ? "bg-accent-soft text-fg" : "text-muted hover:bg-hover hover:text-fg",
                       )}
                     >
                       <Icon className={cn("size-4", active && "text-accent-strong")} />
-                      {item.label}
+                      <span className="hidden md:inline">{item.label}</span>
                     </Link>
                   </li>
                 );
@@ -107,16 +110,17 @@ export function Sidebar({ demo }: { demo: boolean }) {
         ))}
       </nav>
 
-      <div className="border-t border-line p-3">
+      <div className="border-t border-line p-2 md:p-3">
         <Link
           href="/settings"
+          title="Settings"
           className={cn(
             "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
             isActive("/settings") ? "bg-accent-soft text-fg" : "text-muted hover:bg-hover hover:text-fg",
           )}
         >
           <Settings className={cn("size-4", isActive("/settings") && "text-accent-strong")} />
-          Providers & keys
+          <span className="hidden md:inline">Settings</span>
         </Link>
       </div>
     </aside>
