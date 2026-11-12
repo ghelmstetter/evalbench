@@ -1,0 +1,328 @@
+# AI-tell rules. Edit freely: the app reloads this file on every check.
+#
+# Each rule finds a habit that makes text read as machine-written.
+#   kind: words    whole words (case-insensitive). `allow` is how many per 1,000
+#                  words count as normal use before they start to count as tells.
+#   kind: pattern  a regular expression (case-insensitive, multiline).
+# `weight` is how much each counted hit adds to the score (default 1).
+# `category` groups rules in the results.
+
+categories:
+  vocabulary: Overused words
+  construction: Stock constructions
+  framing: Openers and closers
+  cover-letter: Cover-letter clichés
+  formatting: Formatting habits
+  rhythm: Rhythm
+
+rules:
+  # ---------------------------------------------------------------- words
+  - id: honest
+    kind: words
+    words: [honest, honestly]
+    allow: 0.5
+    category: vocabulary
+    why: A filler intensifier. It rarely adds meaning.
+  - id: real
+    kind: words
+    words: [real, really]
+    allow: 1.5
+    category: vocabulary
+    why: Used as emphasis ("real impact", "really important") far more often than people do.
+  - id: genuine
+    kind: words
+    words: [genuine, genuinely]
+    allow: 0.5
+    category: vocabulary
+    why: Sincerity signaling that reads as hollow when repeated.
+  - id: delve
+    kind: words
+    words: [delve, delves, delved, delving]
+    weight: 2
+    category: vocabulary
+    why: A famous model favorite that people rarely write.
+  - id: tapestry
+    kind: words
+    words: [tapestry, tapestries]
+    weight: 2
+    category: vocabulary
+    why: '"A rich tapestry of…" is a stock metaphor.'
+  - id: testament
+    kind: words
+    words: [testament]
+    weight: 1.5
+    category: vocabulary
+    why: '"A testament to…" is a stock phrase.'
+  - id: realm
+    kind: words
+    words: [realm, realms]
+    category: vocabulary
+    why: Grandiose word for "area" or "field".
+  - id: landscape
+    kind: words
+    words: [landscape, landscapes]
+    allow: 0.5
+    category: vocabulary
+    why: Used figuratively ("the AI landscape") as filler.
+  - id: navigate
+    kind: words
+    words: [navigate, navigates, navigating]
+    allow: 0.5
+    category: vocabulary
+    why: Figurative "navigating challenges" filler.
+  - id: seamless
+    kind: words
+    words: [seamless, seamlessly]
+    category: vocabulary
+    why: Marketing filler.
+  - id: robust
+    kind: words
+    words: [robust]
+    allow: 0.5
+    category: vocabulary
+    why: Vague praise; fine in technical text, overused elsewhere.
+  - id: leverage
+    kind: words
+    words: [leverage, leverages, leveraged, leveraging]
+    category: vocabulary
+    why: Corporate filler for "use".
+  - id: crucial
+    kind: words
+    words: [crucial, pivotal, paramount]
+    allow: 0.5
+    category: vocabulary
+    why: Inflated importance words.
+  - id: elevate
+    kind: words
+    words: [elevate, elevates, elevating, elevated]
+    category: vocabulary
+    why: Marketing filler.
+  - id: foster
+    kind: words
+    words: [foster, fosters, fostering]
+    category: vocabulary
+    why: Vague corporate verb.
+  - id: showcase
+    kind: words
+    words: [showcase, showcases, showcasing]
+    category: vocabulary
+    why: Overused in place of "show".
+  - id: vibrant
+    kind: words
+    words: [vibrant, bustling]
+    category: vocabulary
+    why: Stock descriptive adjectives.
+  - id: intricate
+    kind: words
+    words: [intricate, intricacies, multifaceted, nuanced]
+    allow: 0.5
+    category: vocabulary
+    why: Signals depth without showing it.
+  - id: meticulous
+    kind: words
+    words: [meticulous, meticulously]
+    category: vocabulary
+    why: A model favorite for describing care.
+  - id: embark
+    kind: words
+    words: [embark, embarks, embarking, journey]
+    allow: 0.5
+    category: vocabulary
+    why: '"Embark on a journey" framing.'
+  - id: underscore
+    kind: words
+    words: [underscore, underscores, underscoring]
+    category: vocabulary
+    why: Stock verb for "shows".
+  - id: resonate
+    kind: words
+    words: [resonate, resonates, resonated, resonating]
+    category: vocabulary
+    why: Overused for "matters to" or "appeals to".
+  - id: unlock
+    kind: words
+    words: [unlock, unlocks, unleash, unleashes, harness, harnessing]
+    category: vocabulary
+    why: Hype verbs.
+  - id: transformative
+    kind: words
+    words: [transformative, game-changer, game-changing, cutting-edge, groundbreaking]
+    category: vocabulary
+    why: Hype adjectives.
+  - id: beacon
+    kind: words
+    words: [beacon, unwavering, steadfast]
+    category: vocabulary
+    why: Stock dramatic words.
+
+  # ------------------------------------------------------- constructions
+  - id: not-a-but-b
+    kind: pattern
+    label: "It's not A, it's B"
+    weight: 3
+    category: construction
+    why: Setting up a straw claim to knock down. One of the strongest tells.
+    patterns:
+      - "\\b(?:it|this|that|he|she|they)(?:'s| is| was|'re| are| were) not (?:just |only |merely |simply |about )?[^.;:!?\\n]{1,80}?[,;—–]+ *(?:it|this|that|he|she|they)(?:'s| is| was|'re| are| were)\\b"
+      - "\\b(?:isn't|wasn't|aren't|weren't|is not|was not|are not|were not) (?:just |only |merely |simply )?(?:about )?[^.;:!?\\n]{1,80}?[,;—–]+ *(?:it|this|that|he|she|they)(?:'s| is| was|'re| are| were)\\b"
+      - "\\b(?:isn't|aren't|wasn't|is not|are not|was not) (?:about|just|only|merely) [^.!?\\n]{1,80}[.!?] +(?:It|This|That|They)(?:'s| is| was|'re| are) (?:about|a|an|the)\\b"
+      - "\\bnot (?:just|only|merely|simply) (?:a |an |the )?[^.;!?\\n]{1,60}?,? but (?:also |rather )?"
+      - "\\bless (?:about|of) [^.;!?\\n]{1,50}? and more (?:about|of)\\b"
+      - "\\b(?:isn't|wasn't|is not|was not) a bug[,;—–]+ *it(?:'s| is)\\b"
+  - id: heres-the-thing
+    kind: pattern
+    label: "Here's the thing"
+    weight: 2
+    category: construction
+    why: Fake-candor setup line.
+    patterns:
+      - "\\bhere(?:'s| is) (?:the thing|the kicker|the catch|the deal|the truth|why|what)\\b"
+  - id: rhetorical-reveal
+    kind: pattern
+    label: Rhetorical question reveal
+    weight: 2
+    category: construction
+    why: Asking a question only to answer it in the next breath.
+    patterns:
+      - "\\b(?:the result|the answer|the best part|the kicker|the catch|the twist|the secret|and honestly|but honestly|why does (?:this|that|it) matter)\\?"
+  - id: worth-noting
+    kind: pattern
+    label: "It's worth noting"
+    category: construction
+    why: Throat-clearing before a point.
+    patterns:
+      - "\\bit(?:'s| is) (?:worth|important) (?:noting|mentioning|to note|to remember|highlighting)\\b"
+  - id: at-its-core
+    kind: pattern
+    label: '"At its core" and friends'
+    category: construction
+    why: Stock transitions that add nothing.
+    patterns:
+      - "\\b(?:at its core|at the end of the day|when it comes to|in the realm of|plays a (?:crucial|vital|pivotal|key) role)\\b"
+  - id: whether-youre
+    kind: pattern
+    label: "Whether you're X or Y"
+    category: construction
+    why: Audience-flattering opener.
+    patterns:
+      - "\\bwhether you(?:'re| are) (?:a |an )?[^,.;\\n]{1,40} or (?:a |an )?[^,.;\\n]{1,40}"
+
+  # --------------------------------------------------- openers and closers
+  - id: fast-paced-world
+    kind: pattern
+    label: "In today's fast-paced world"
+    weight: 2
+    category: framing
+    why: The classic empty opener.
+    patterns:
+      - "\\bin (?:today's|the modern|this) (?:fast-paced|digital|ever-changing|ever-evolving|rapidly evolving|modern|interconnected) (?:world|landscape|age|era|environment)\\b"
+      - "\\bever-(?:evolving|changing) (?:world|landscape)\\b"
+  - id: lets-dive
+    kind: pattern
+    label: "Let's dive in"
+    weight: 2
+    category: framing
+    why: Presenter-style opener.
+    patterns:
+      - "\\blet(?:'s| us) (?:dive|delve|unpack|break (?:it|this|that) down|explore|take a (?:closer |deep )?look)\\b"
+  - id: flattering-opener
+    kind: pattern
+    label: Flattering opener
+    weight: 2
+    category: framing
+    why: Praising the question before answering it.
+    patterns:
+      - "^\\s*(?:great|excellent|good|fantastic|what a (?:great|fascinating|wonderful)) question\\b"
+      - "^\\s*(?:certainly|absolutely|of course|sure thing)!"
+  - id: stock-closer
+    kind: pattern
+    label: Stock closer
+    weight: 1.5
+    category: framing
+    why: Customer-service sign-off.
+    patterns:
+      - "\\bI hope (?:this|that) helps\\b"
+      - "\\blet me know if (?:you (?:have|need)|there's) (?:any|anything)\\b"
+      - "\\bfeel free to (?:reach out|ask|let me know)\\b"
+      - "\\bhappy to help\\b"
+  - id: recap-ending
+    kind: pattern
+    label: Recap ending
+    category: framing
+    why: Summarizing what the reader just read.
+    patterns:
+      - "(?:^|\\n)\\s*(?:in conclusion|in summary|to sum up|ultimately|overall|all in all),"
+
+  # ------------------------------------------------ cover-letter clichés
+  - id: writing-to-express
+    kind: pattern
+    label: '"I am writing to express my interest"'
+    weight: 2
+    category: cover-letter
+    why: The most common cover-letter opener.
+    patterns:
+      - "\\bI am writing to (?:express|apply|convey)\\b"
+      - "\\bplease accept (?:this letter|my application)\\b"
+  - id: thrilled
+    kind: pattern
+    label: Thrilled / excited to apply
+    weight: 1.5
+    category: cover-letter
+    why: Stock enthusiasm.
+    patterns:
+      - "\\bI(?:'m| am) (?:thrilled|excited|delighted|eager) to (?:apply|submit|express|bring|join)\\b"
+  - id: perfect-fit
+    kind: pattern
+    label: '"Perfect fit" / "unique blend"'
+    weight: 1.5
+    category: cover-letter
+    why: Claims fit without evidence.
+    patterns:
+      - "\\b(?:perfect|ideal|excellent|strong|natural) (?:fit|match) for\\b"
+      - "\\bunique (?:blend|combination|mix) of\\b"
+      - "\\bproven track record\\b"
+      - "\\bhit the ground running\\b"
+      - "\\bthink outside the box\\b"
+  - id: thank-you-consideration
+    kind: pattern
+    label: Stock sign-off
+    category: cover-letter
+    why: Formula closing line.
+    patterns:
+      - "\\bthank you for (?:your|considering) (?:time and )?(?:consideration|my application)\\b"
+      - "\\bI look forward to the opportunity to\\b"
+
+  # ------------------------------------------------------ formatting
+  - id: emoji-bullets
+    kind: pattern
+    label: Emoji bullets
+    weight: 1.5
+    category: formatting
+    why: Decorative emoji at the start of lines.
+    patterns:
+      - "^\\s*(?:[-*•] *)?[\\u{1F300}-\\u{1FAFF}\\u{2705}\\u{2728}\\u{2B50}\\u{1F680}]"
+  - id: bold-label-bullets
+    kind: pattern
+    label: '"**Label:** text" bullets'
+    weight: 0.5
+    category: formatting
+    why: Every bullet starting with a bold label is a strong chat-model habit.
+    patterns:
+      - "^\\s*[-*•] +\\*\\*[^*\\n]{2,40}:\\*\\*"
+
+# Measured rather than matched. Allowances are per 1,000 words.
+metrics:
+  emDash:
+    label: Em-dash habit
+    allow: 3
+    weight: 0.5
+    why: Heavy em-dash use is a well-known model habit.
+  shortParagraphs:
+    label: One-line dramatic paragraphs
+    allow: 2
+    weight: 1
+    why: Single short sentences on their own line, for effect.
+  uniformSentences:
+    label: Uniform sentence length
+    weight: 3
+    why: People vary sentence length a lot; models tend to keep it even. Flagged when there are 8+ sentences and lengths barely vary.

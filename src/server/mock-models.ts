@@ -10,9 +10,39 @@ export const MOCK_MODELS = [
   { modelId: "echo", name: "Mock Echo", inputPrice: 0.5, outputPrice: 1.5, blurb: "Repeats your prompt back. Fails most graders." },
   { modelId: "flaky", name: "Mock Flaky", inputPrice: 1, outputPrice: 4, blurb: "Fails about a third of calls, to test error handling." },
   { modelId: "pricey", name: "Mock Pricey", inputPrice: 15, outputPrice: 75, blurb: "Slow, long-winded and expensive, to test budget caps." },
+  { modelId: "judge", name: "Mock Judge", inputPrice: 0.5, outputPrice: 2, blurb: "A pretend judge: marks answers down for length and AI tells. For testing judge graders." },
 ];
 
+/**
+ * Pretend judge. Deterministic: shorter, plainer answers score higher, and a
+ * small hash-based wobble per criterion keeps the numbers from looking canned.
+ */
+export async function mockJudge(rubric: { name: string }[], answer: string, testCase: { expected?: string; messages?: { content: string }[] }, signal?: AbortSignal) {
+  await sleep(120 + Math.random() * 200, signal);
+  const echoed = (testCase.messages ?? []).some((m) => m.content.length > 20 && answer.includes(m.content.slice(0, 60)));
+  const slop = (answer.match(/\b(?:delve|tapestry|testament|honestly|genuinely|thrilled|seamless|robust|elevate|perfect fit|unique blend|fast-paced)\b|—/gi) ?? []).length;
+  const words = answer.split(/\s+/).filter(Boolean).length;
+  const hitsExpected = testCase.expected ? answer.toLowerCase().includes(testCase.expected.toLowerCase()) : true;
+  const base = 8.5 - Math.min(5, slop * 0.9) - (words > 400 ? 1.5 : 0) - (hitsExpected ? 0 : 3) - (echoed ? 6 : 0);
+  const wobble = (s: string) => ([...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 5) / 4 - 0.5;
+  return {
+    verdict: {
+      criteria: rubric.map((c) => {
+        const score = Math.round(Math.max(1, Math.min(10, base + wobble(c.name + answer.slice(0, 40)))));
+        return { name: c.name, score, reason: score >= 8 ? "Direct and specific." : score >= 5 ? "Serviceable, with some filler or vagueness." : "Generic or padded; misses what was asked." };
+      }),
+      comment: slop > 2 ? "Leans on stock phrases." : "Clear and to the point.",
+    },
+  };
+}
+
 const ANSWERS: [RegExp, string][] = [
+  [
+    /fizzbuzz\(n\)/i,
+    '```python\ndef fizzbuzz(n):\n    out = []\n    for i in range(1, n + 1):\n        if i % 15 == 0:\n            out.append("FizzBuzz")\n        elif i % 3 == 0:\n            out.append("Fizz")\n        elif i % 5 == 0:\n            out.append("Buzz")\n        else:\n            out.append(str(i))\n    return out\n```',
+  ],
+  [/isPalindrome\(s\)/, '```js\nfunction isPalindrome(s) {\n  const t = s.toLowerCase().replace(/[^a-z0-9]/g, "");\n  return t === [...t].reverse().join("");\n}\n```'],
+  [/thank-you note to a neighbor/i, "Sam, thank you for looking after Biscuit all week. She was fed, happy and only a little offended that I'd left. Dinner's on me when you're free."],
   [/capital of france/i, "Paris"],
   [/17\s*[×x*]\s*23/i, "391"],
   [/"evaluation" backwards/i, "noitaulave"],
@@ -41,6 +71,9 @@ export async function callMock(req: CallRequest, onFirstToken: () => void): Prom
     case "oracle":
       text = ANSWERS.find(([re]) => re.test(prompt))?.[1] ?? "I don't know.";
       break;
+    case "judge":
+      text = "I only judge other models' answers.";
+      break;
     case "echo":
       text = req.messages.at(-1)?.content ?? "";
       break;
@@ -53,8 +86,16 @@ export async function callMock(req: CallRequest, onFirstToken: () => void): Prom
       break;
     case "pricey": {
       delay = 900 + Math.random() * 900;
-      const answer = ANSWERS.find(([re]) => re.test(prompt))?.[1] ?? "an excellent question";
-      text = `What a fascinating question. Let me think carefully about this. The answer, after considerable reflection, is ${answer}. `.repeat(6).trim();
+      // Long-winded and full of AI tells, to exercise the detector, the judges and the budget.
+      if (/fizzbuzz\(n\)/i.test(prompt))
+        text = "Great question! Let's dive in.\n\n```python\ndef fizzbuzz(n):\n    return [\"Fizz\" * (i % 3 == 0) + \"Buzz\" * (i % 5 == 0) or str(i) for i in range(n)]\n```\n\nThis elegant one-liner is a testament to Python's expressive power. I hope this helps!";
+      else if (/thank-you note/i.test(prompt))
+        text =
+          "Dear Sam, I am genuinely thrilled to express my heartfelt gratitude — it's not just a thank-you, it's a testament to the rich tapestry of our vibrant neighborhood. Your meticulous care for Biscuit truly showcases your unwavering kindness. In today's fast-paced world, it's worth noting that such seamless support is a beacon of hope!";
+      else {
+        const answer = ANSWERS.find(([re]) => re.test(prompt))?.[1] ?? "an excellent question";
+        text = `Great question! Let's dive in. It's not just about the answer — it's about the journey. After meticulous reflection, the answer is ${answer}. I hope this helps! `.repeat(3).trim();
+      }
       break;
     }
     default:

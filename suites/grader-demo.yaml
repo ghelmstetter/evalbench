@@ -1,0 +1,61 @@
+# Shows each kind of grader on one small case: code run against hidden
+# tests, an LLM judge panel with a rubric, and the AI-tell detector.
+id: grader-demo
+name: Grader demo
+description: One Python and one JavaScript task checked by hidden tests, and a short note scored by the judge panel and the AI-tell detector.
+category: general
+defaults:
+  temperature: 0
+  maxOutputTokens: 1024
+  expectedOutputTokens: 250
+
+cases:
+  - id: fizzbuzz-python
+    title: FizzBuzz (Python)
+    prompt: |
+      Write a Python function `fizzbuzz(n)` that returns a list of strings for 1..n:
+      "Fizz" for multiples of 3, "Buzz" for multiples of 5, "FizzBuzz" for both, and the number otherwise.
+      Reply with the code only, in a ```python block.
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_first_five():
+              assert fizzbuzz(5) == ["1", "2", "Fizz", "4", "Buzz"]
+
+          def test_fifteen_is_fizzbuzz():
+              assert fizzbuzz(15)[-1] == "FizzBuzz"
+
+          def test_zero_is_empty():
+              assert fizzbuzz(0) == []
+
+  - id: palindrome-js
+    title: Palindrome (JavaScript)
+    prompt: |
+      Write a JavaScript function `isPalindrome(s)` that ignores case and anything that isn't a letter or digit.
+      Reply with the code only, in a ```js block.
+    graders:
+      - type: code-tests
+        language: javascript
+        tests: |
+          test("a plain palindrome", () => assert.equal(isPalindrome("racecar"), true));
+          test("case and punctuation are ignored", () => assert.equal(isPalindrome("A man, a plan, a canal: Panama"), true));
+          test("a non-palindrome", () => assert.equal(isPalindrome("evalbench"), false));
+
+  - id: thank-you-note
+    title: Thank-you note
+    prompt: |
+      Write a three-sentence thank-you note to a neighbor, Sam, who fed my cat for a week while I was away.
+      Mention the cat's name, Biscuit. Plain and warm, not gushing.
+    graders:
+      - type: judge
+        weight: 2
+        rubric:
+          - name: Follows the brief
+            description: Three sentences, mentions Sam and Biscuit, thanks them for feeding the cat.
+            weight: 2
+          - name: Tone
+            description: Warm and plain, without gushing, clichés or filler.
+          - name: Specificity
+            description: Feels written by a real neighbor, not a template.
+      - type: ai-tells

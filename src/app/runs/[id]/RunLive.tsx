@@ -8,6 +8,8 @@ import { RunStatusBadge, scoreColor } from "@/components/run-ui";
 import { Badge, Button, Card, LabDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatMs } from "@/lib/format";
+import type { TellConfig } from "@/lib/tells";
+import { AnswerText, GraderResults } from "./GraderResults";
 
 /* Rows arrive as JSON, so dates are strings. */
 interface Item {
@@ -65,7 +67,8 @@ export interface RunMeta {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export function RunLive({ initial, meta, demo }: { initial: Detail; meta: RunMeta; demo: boolean }) {
+export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; meta: RunMeta; demo: boolean; tellConfig: TellConfig }) {
+  const [showTells, setShowTells] = useState(true);
   const router = useRouter();
   const [run, setRun] = useState(initial.run);
   const [items, setItems] = useState(initial.items);
@@ -354,9 +357,15 @@ export function RunLive({ initial, meta, demo }: { initial: Detail; meta: RunMet
                   </p>
                 )}
               </div>
-              <button onClick={() => setSelected(null)} className="text-faint hover:text-fg" aria-label="Close">
-                <X className="size-5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-3">
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted select-none">
+                  <input type="checkbox" checked={showTells} onChange={(e) => setShowTells(e.target.checked)} className="accent-[var(--accent)]" />
+                  Highlight AI tells
+                </label>
+                <button onClick={() => setSelected(null)} className="text-faint hover:text-fg" aria-label="Close">
+                  <X className="size-5" />
+                </button>
+              </div>
             </div>
             <div className="divide-y divide-line">
               {selectedItems.map((it) => (
@@ -380,20 +389,8 @@ export function RunLive({ initial, meta, demo }: { initial: Detail; meta: RunMet
                     </span>
                   </div>
                   {it.error && <p className="rounded-md bg-bad-soft px-3 py-2 font-mono text-xs text-bad">{it.error}</p>}
-                  {it.output != null && <pre className="max-h-96 overflow-auto rounded-lg bg-sunken p-3 font-sans text-sm leading-relaxed whitespace-pre-wrap">{it.output || <span className="text-faint">(empty answer)</span>}</pre>}
-                  {scores.some((s) => s.itemId === it.id) && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {scores
-                        .filter((s) => s.itemId === it.id)
-                        .map((s) => (
-                          <Badge key={s.id} tone={s.pass ? "good" : "bad"} title={JSON.stringify(s.details ?? {})}>
-                            {s.pass ? "✓" : "✗"} {s.graderType}
-                            {s.details && "value" in s.details ? ` "${String(s.details.value)}"` : ""}
-                            {s.weight !== 1 ? ` ×${s.weight}` : ""}
-                          </Badge>
-                        ))}
-                    </div>
-                  )}
+                  {it.output != null && <AnswerText output={it.output} tellConfig={tellConfig} tellsOn={showTells} />}
+                  {scores.some((s) => s.itemId === it.id) && <GraderResults scores={scores.filter((s) => s.itemId === it.id)} />}
                 </div>
               ))}
             </div>

@@ -47,6 +47,8 @@ export interface RunEstimate {
   worst: number;
   byModel: ModelEstimate[];
   bySuite: EstimateLine[];
+  /** Judge-grader calls, included in likely and worst above. */
+  judging: { likely: number; worst: number; calls: number; judges: string[] };
   warnings: string[];
   budget: {
     runCap: number;

@@ -292,6 +292,17 @@ function EstimateView({ estimate: e, modelById }: { estimate: RunEstimate; model
       <div className="text-xs text-muted">
         {e.items} tasks{e.cached > 0 && <span className="text-good"> · {e.cached} cached (free)</span>}
       </div>
+      {e.judging.calls > 0 && (
+        <div className="rounded-lg border border-line px-3 py-2 text-xs">
+          <div className="flex justify-between">
+            <span className="text-muted">Judging ({e.judging.calls} calls)</span>
+            <span className="tabular">
+              {formatMoney(e.judging.likely)} <span className="text-faint">· up to {formatMoney(e.judging.worst)}</span>
+            </span>
+          </div>
+          <div className="mt-0.5 truncate text-faint">{e.judging.judges.length ? `by ${e.judging.judges.join(", ")}` : "No judges set"}</div>
+        </div>
+      )}
 
       <div className="space-y-2.5">
         {e.byModel.map((m) => (

@@ -8,7 +8,9 @@ import type { ModelView } from "@/lib/model-types";
 import { formatMoney } from "@/lib/format";
 import type { LoadedSuite, RenderedCase } from "@/lib/suite-types";
 import { getBudgets, spentSince, startOfMonth, startOfToday } from "./budgets";
+import { getJudgeIds, judgeCostFor, resolveJudges } from "./judge-settings";
 import { listModels } from "./models";
+import { priceOf } from "./pricing";
 
 export interface PlannedItem {
   suiteId: string;
@@ -34,10 +36,7 @@ export function cacheKeyFor(model: ModelView, c: RenderedCase, temperature: numb
     .digest("hex");
 }
 
-export function priceOf(model: ModelView, inputTokens: number, outputTokens: number): number | null {
-  if (model.inputPrice == null || model.outputPrice == null) return null;
-  return (inputTokens * model.inputPrice + outputTokens * model.outputPrice) / 1e6;
-}
+export { priceOf };
 
 const REASONING = /(^|[/\-_:])o\d|reason|think|(^|[/-])r1\b|qwq|magistral|gpt-5|gemini-(2\.5|[3-9])|claude-(opus|sonnet|fable)|grok-[3-9]|kimi-k2|glm-4\.[5-9]|deepseek-v3\.[1-9]/i;
 export const looksReasoning = (m: ModelView) => REASONING.test(m.modelId);
@@ -109,26 +108,38 @@ const money = (n: number) => formatMoney(n);
 
 export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: ModelView[]): Promise<{ estimate: RunEstimate; items: (PlannedItem & { worst: number | null; likely: number | null; cached: boolean })[] }> {
   const planned = planItems(spec, suites, models);
-  const [cachedKeys, history, budgets, spentToday, spentThisMonth] = await Promise.all([
+  const [cachedKeys, history, budgets, spentToday, spentThisMonth, allModels, judgeIds] = await Promise.all([
     existingCacheKeys(planned.map((p) => p.cacheKey)),
     outputHistory(),
     getBudgets(),
     spentSince(startOfToday()),
     spentSince(startOfMonth()),
+    listModels(),
+    getJudgeIds(),
   ]);
+  const modelMap = new Map(allModels.map((m) => [m.id, m]));
+  const judgeCtx = { judges: resolveJudges(judgeIds, modelMap), models: modelMap };
 
   const suiteById = new Map(suites.map((s) => [s.id, s]));
+  let judgesMissing = false;
+  let judgeCalls = 0;
   const items = planned.map((p) => {
     const suite = suiteById.get(p.suiteId)!;
     const fromSuite = history.bySuite.get(`${p.model.id}|${p.suiteId}`);
     const reasoning = looksReasoning(p.model);
     const likelyOut = Math.min(p.maxOutputTokens, fromSuite ?? suite.expectedOutputTokens * (reasoning ? 3 : 1));
     const cached = cachedKeys.has(p.cacheKey);
+    const judging = judgeCostFor(p.testCase, p.inputTokensEst, likelyOut, p.maxOutputTokens, judgeCtx);
+    if (judging.judgesMissing) judgesMissing = true;
+    judgeCalls += judging.calls;
     return {
       ...p,
       cached,
       likely: priceOf(p.model, p.inputTokensEst, likelyOut),
       worst: priceOf(p.model, p.inputTokensEst, p.maxOutputTokens),
+      // A cached answer's verdicts are usually cached too, so only fresh answers count toward likely judging cost.
+      judgeLikely: cached ? 0 : judging.likely,
+      judgeWorst: judging.worst,
       basis: fromSuite != null ? ("history" as const) : ("suite" as const),
       reasoning,
     };
@@ -138,11 +149,15 @@ export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: 
   const bySuite = new Map<string, EstimateLine>();
   let likely = 0;
   let worst = 0;
+  let judgeLikely = 0;
+  let judgeWorst = 0;
   for (const it of items) {
     const l = it.cached ? 0 : (it.likely ?? 0);
     const w = it.cached ? 0 : (it.worst ?? 0);
-    likely += l;
-    worst += w;
+    judgeLikely += it.judgeLikely;
+    judgeWorst += it.judgeWorst;
+    likely += l + it.judgeLikely;
+    worst += w + it.judgeWorst;
     const m = byModel.get(it.model.id) ?? { key: it.model.id, label: it.model.name, lab: it.model.lab, items: 0, cached: 0, likely: 0, worst: 0, unknownPrice: false, reasoning: it.reasoning, basis: it.basis };
     m.items++;
     if (it.cached) m.cached++;
@@ -160,6 +175,7 @@ export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: 
   }
 
   const warnings: string[] = [];
+  if (judgesMissing) warnings.push("Some cases use judge graders, but no judges can run. Pick a judge panel in Settings, or those graders will be skipped.");
   const models_ = [...byModel.values()];
   const unknown = models_.filter((m) => m.unknownPrice);
   if (unknown.length) warnings.push(`No price known for ${unknown.map((m) => m.label).join(", ")}. Their calls count as $0 against your limits. Add a price on the Models page to fix this.`);
@@ -186,6 +202,7 @@ export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: 
       worst,
       byModel: models_.sort((a, b) => b.likely - a.likely),
       bySuite: [...bySuite.values()],
+      judging: { likely: judgeLikely, worst: judgeWorst, calls: judgeCalls, judges: judgeCtx.judges.map((j) => j.name) },
       warnings,
       budget: {
         runCap: spec.budgetCap,

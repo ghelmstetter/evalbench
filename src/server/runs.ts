@@ -13,7 +13,8 @@ import { getBudgets, recordSpend, runSpendByModel, spentSince, startOfMonth, sta
 import { callModel, describeError } from "./call-model";
 import { gradeOutput } from "./graders";
 import { listModels } from "./models";
-import { estimateRun, priceOf, resolveModels } from "./plan";
+import { getJudgeIds, judgeCostFor, resolveJudges } from "./judge-settings";
+import { estimateRun, estimateTokens, priceOf, resolveModels } from "./plan";
 import { getSuites } from "./suites";
 
 /* ---------------------------------------------------------------- */
@@ -210,14 +211,59 @@ async function execute(run: RunRow, abort: AbortController) {
     if (r) emit(runId, { type: "run", run: r });
   }
 
-  async function grade(item: ItemRow, output: string, testCase: RenderedCase) {
-    const { results, score } = await gradeOutput(output, testCase);
+  const judgeCtx = { judges: resolveJudges(await getJudgeIds(), allModels), models: allModels };
+
+  async function grade(item: ItemRow, output: string, testCase: RenderedCase, candidate: ModelView) {
+    const { results, score } = await gradeOutput(output, testCase, { candidate, judges: judgeCtx.judges, models: allModels, signal: abort.signal });
     await db.delete(schema.scores).where(eq(schema.scores.itemId, item.id));
     if (results.length)
       await db.insert(schema.scores).values(
-        results.map((r) => ({ id: crypto.randomUUID(), itemId: item.id, runId, graderId: r.graderId, graderType: r.graderType, weight: r.weight, score: r.score, pass: r.pass, details: r.details ?? null, cost: r.cost })),
+        results.map((r) => ({
+          id: crypto.randomUUID(),
+          itemId: item.id,
+          runId,
+          graderId: r.graderId,
+          graderType: r.graderType,
+          weight: r.failed ? 0 : r.weight,
+          score: r.score,
+          pass: r.pass,
+          details: { ...(r.details ?? {}), ...(r.failed ? { failed: true } : {}) },
+          cost: r.cost,
+        })),
       );
+    // Judges bill the run; they don't count against the candidate's per-model limit.
+    for (const r of results)
+      for (const s of r.spend ?? []) {
+        await recordSpend({ runId, modelId: s.modelId, providerId: s.providerId, kind: "judge", cost: s.cost, inputTokens: s.inputTokens, outputTokens: s.outputTokens });
+        await addCharge(s.cost);
+      }
     return score;
+  }
+
+  /** Check the limits and hold `amount` in one step, so parallel calls can't both squeeze past a cap. */
+  function reserve(model: ModelView, amount: number): Promise<boolean> {
+    return gate(async () => {
+      for (;;) {
+        if (abort.signal.aborted || blockedModels.has(model.id)) return false;
+        if (amount <= 0) break;
+        const room = await headroom(model);
+        if (amount <= room.left + 1e-9) break;
+        // It would fit once calls in flight finish and release what they hold.
+        if (amount <= room.leftWhenIdle + 1e-9 && reserved > 0) {
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
+        }
+        blockedModels.set(model.id, `${model.name}: next task could cost up to ${money(amount)}, more than the ${money(Math.max(0, room.leftWhenIdle))} left under ${room.label}.`);
+        return false;
+      }
+      reserved += amount;
+      reservedByModel.set(model.id, (reservedByModel.get(model.id) ?? 0) + amount);
+      return true;
+    });
+  }
+  function release(model: ModelView, amount: number) {
+    reserved -= amount;
+    reservedByModel.set(model.id, (reservedByModel.get(model.id) ?? 0) - amount);
   }
 
   /**
@@ -242,53 +288,46 @@ async function execute(run: RunRow, abort: AbortController) {
       return;
     }
 
+    const maxOut = Math.min(run.spec.maxOutputTokens ?? testCase.maxOutputTokens, model.maxOutputTokens ?? Infinity);
+    // Judges may be called even for a cached answer (say, after a rubric change), so their worst case is always held.
+    const judgeWorst = judgeCostFor(testCase, estimateTokens(testCase), maxOut, maxOut, judgeCtx).worst;
+
     // Cached answer: free, and identical to what this model said before.
     const [hit] = await db.select().from(schema.responseCache).where(eq(schema.responseCache.key, item.cacheKey));
     if (hit) {
-      const score = await grade(item, hit.output, testCase);
-      const cost = priceOf(model, hit.inputTokens ?? 0, hit.outputTokens ?? 0);
-      await saveItem(item.id, {
-        status: "done",
-        cached: true,
-        output: hit.output,
-        finishReason: hit.finishReason,
-        inputTokens: hit.inputTokens,
-        outputTokens: hit.outputTokens,
-        reasoningTokens: hit.reasoningTokens,
-        cost,
-        charged: 0,
-        latencyMs: hit.latencyMs,
-        ttftMs: hit.ttftMs,
-        tokensPerSec: tps(hit.outputTokens, hit.latencyMs, hit.ttftMs),
-        score,
-        error: null,
-        startedAt: new Date(),
-        finishedAt: new Date(),
-      });
+      if (!(await reserve(model, judgeWorst))) return;
+      try {
+        await saveItem(item.id, { status: "running", startedAt: new Date(), error: null });
+        const score = await grade(item, hit.output, testCase, model);
+        const cost = priceOf(model, hit.inputTokens ?? 0, hit.outputTokens ?? 0);
+        await saveItem(item.id, {
+          status: "done",
+          cached: true,
+          output: hit.output,
+          finishReason: hit.finishReason,
+          inputTokens: hit.inputTokens,
+          outputTokens: hit.outputTokens,
+          reasoningTokens: hit.reasoningTokens,
+          cost,
+          charged: 0,
+          latencyMs: hit.latencyMs,
+          ttftMs: hit.ttftMs,
+          tokensPerSec: tps(hit.outputTokens, hit.latencyMs, hit.ttftMs),
+          score,
+          error: null,
+          finishedAt: new Date(),
+        });
+      } catch (err) {
+        if (abort.signal.aborted) await saveItem(item.id, { status: "pending", startedAt: null });
+        else await saveItem(item.id, { status: "error", error: describeError(err), finishedAt: new Date() });
+      } finally {
+        release(model, judgeWorst);
+      }
       return;
     }
 
-    // Check the limits and reserve the worst case in one step, so parallel calls can't both squeeze past a cap.
-    const worst = item.estWorstCost ?? 0;
-    const go = await gate(async () => {
-      for (;;) {
-        if (abort.signal.aborted || blockedModels.has(model.id)) return false;
-        if (worst <= 0) break;
-        const room = await headroom(model);
-        if (worst <= room.left + 1e-9) break;
-        // It would fit once calls in flight finish and release what they hold.
-        if (worst <= room.leftWhenIdle + 1e-9 && reserved > 0) {
-          await new Promise((r) => setTimeout(r, 100));
-          continue;
-        }
-        blockedModels.set(model.id, `${model.name}: next call could cost up to ${money(worst)}, more than the ${money(Math.max(0, room.leftWhenIdle))} left under ${room.label}.`);
-        return false;
-      }
-      reserved += worst;
-      reservedByModel.set(model.id, (reservedByModel.get(model.id) ?? 0) + worst);
-      return true;
-    });
-    if (!go) return;
+    const worst = (item.estWorstCost ?? 0) + judgeWorst;
+    if (!(await reserve(model, worst))) return;
     await saveItem(item.id, { status: "running", startedAt: new Date(), error: null });
     try {
       const r = await callModel({
@@ -297,7 +336,7 @@ async function execute(run: RunRow, abort: AbortController) {
         system: testCase.system,
         messages: testCase.messages,
         temperature: run.spec.temperature ?? testCase.temperature,
-        maxOutputTokens: Math.min(run.spec.maxOutputTokens ?? testCase.maxOutputTokens, model.maxOutputTokens ?? Infinity),
+        maxOutputTokens: maxOut,
         signal: abort.signal,
       });
       const cost = priceOf(model, r.inputTokens ?? 0, r.outputTokens ?? 0);
@@ -309,7 +348,9 @@ async function execute(run: RunRow, abort: AbortController) {
         .insert(schema.responseCache)
         .values({ key: item.cacheKey, modelId: model.id, output: r.text, finishReason: r.finishReason, inputTokens: r.inputTokens, outputTokens: r.outputTokens, reasoningTokens: r.reasoningTokens, latencyMs: r.latencyMs, ttftMs: r.ttftMs, createdAt: new Date() })
         .onConflictDoNothing();
-      const score = await grade(item, r.text, testCase);
+      // Save the answer before judging, so the grid shows it while judges work.
+      await saveItem(item.id, { output: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, cost, charged });
+      const score = await grade(item, r.text, testCase, model);
       await saveItem(item.id, {
         status: "done",
         output: r.text,
@@ -329,8 +370,7 @@ async function execute(run: RunRow, abort: AbortController) {
       if (abort.signal.aborted) await saveItem(item.id, { status: "pending", startedAt: null });
       else await saveItem(item.id, { status: "error", error: describeError(err), finishedAt: new Date() });
     } finally {
-      reserved -= worst;
-      reservedByModel.set(model.id, (reservedByModel.get(model.id) ?? 0) - worst);
+      release(model, worst);
     }
   }
 

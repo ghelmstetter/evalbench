@@ -39,7 +39,7 @@ export interface TimedCallResult extends CallResult {
   ttftMs: number | null;
 }
 
-function languageModel(providerId: string, modelId: string): LanguageModel {
+export function languageModel(providerId: string, modelId: string): LanguageModel {
   const p = getProvider(providerId);
   if (!p) throw new Error(`Unknown provider "${providerId}"`);
   const apiKey = providerKey(p);

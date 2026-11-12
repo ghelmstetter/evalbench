@@ -41,7 +41,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/suites", label: "Suites", icon: ListChecks, soon: 4 },
       { href: "/models", label: "Models", icon: Boxes },
-      { href: "/check", label: "Text check", icon: ScanText, soon: 3 },
+      { href: "/check", label: "Text check", icon: ScanText },
     ],
   },
   {
