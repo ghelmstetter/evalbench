@@ -1,0 +1,133 @@
+import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+
+export type Modality = "text" | "image" | "audio" | "video" | "file";
+export type ModelFamily = "frontier" | "open-weight" | "local" | "fine-tuned";
+
+/** Fields a user can override by hand. Discovery never touches these. */
+export interface ModelOverrides {
+  name?: string;
+  lab?: string;
+  family?: ModelFamily;
+  contextWindow?: number | null;
+  maxOutputTokens?: number | null;
+  inputPrice?: number | null;
+  outputPrice?: number | null;
+  imagePrice?: number | null;
+  inputModalities?: Modality[];
+  outputModalities?: Modality[];
+}
+
+/** Where a fine-tuned or distilled model came from. */
+export interface ModelLineage {
+  baseModelId: string;
+  method: "sft" | "dpo" | "distill-output" | "distill-logits";
+  datasetId?: string;
+  jobId?: string;
+  teacherModelIds?: string[];
+}
+
+export const models = sqliteTable(
+  "models",
+  {
+    /** `${providerId}:${modelId}` */
+    id: text("id").primaryKey(),
+    providerId: text("provider_id").notNull(),
+    /** The ID the provider's API expects. */
+    modelId: text("model_id").notNull(),
+    name: text("name").notNull(),
+    /** Who made the model (OpenAI, Meta, Qwen…), which can differ from who hosts it. */
+    lab: text("lab").notNull(),
+    family: text("family").$type<ModelFamily>().notNull(),
+    inputModalities: text("input_modalities", { mode: "json" }).$type<Modality[]>().notNull(),
+    outputModalities: text("output_modalities", { mode: "json" }).$type<Modality[]>().notNull(),
+    contextWindow: integer("context_window"),
+    maxOutputTokens: integer("max_output_tokens"),
+    /** USD per million tokens. */
+    inputPrice: real("input_price"),
+    outputPrice: real("output_price"),
+    /** USD per generated image, for image models. */
+    imagePrice: real("image_price"),
+    priceSource: text("price_source").$type<"provider" | "openrouter" | "manual">(),
+    description: text("description"),
+    /** When the provider says the model was released, if it says. */
+    releasedAt: integer("released_at", { mode: "timestamp_ms" }),
+    source: text("source").$type<"discovered" | "manual" | "trained">().notNull(),
+    favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    overrides: text("overrides", { mode: "json" }).$type<ModelOverrides>().notNull().default({}),
+    lineage: text("lineage", { mode: "json" }).$type<ModelLineage>(),
+    firstSeenAt: integer("first_seen_at", { mode: "timestamp_ms" }).notNull(),
+    lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("models_provider_idx").on(t.providerId), index("models_lab_idx").on(t.lab)],
+);
+
+export const modelGroups = sqliteTable("model_groups", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  modelIds: text("model_ids", { mode: "json" }).$type<string[]>().notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export const providerStatus = sqliteTable("provider_status", {
+  providerId: text("provider_id").primaryKey(),
+  lastRefreshAt: integer("last_refresh_at", { mode: "timestamp_ms" }).notNull(),
+  ok: integer("ok", { mode: "boolean" }).notNull(),
+  error: text("error"),
+  modelCount: integer("model_count").notNull().default(0),
+});
+
+/* ------------------------------------------------------------------ */
+/* Fine-tuning and distillation. Used from milestone 9; defined now so */
+/* trained models slot into the registry without a redesign.          */
+/* ------------------------------------------------------------------ */
+
+export const datasets = sqliteTable("datasets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  kind: text("kind").$type<"sft" | "preference">().notNull(),
+  /** Set when a teacher model generated the examples. */
+  teacherModelIds: text("teacher_model_ids", { mode: "json" }).$type<string[]>(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export const datasetExamples = sqliteTable(
+  "dataset_examples",
+  {
+    id: text("id").primaryKey(),
+    datasetId: text("dataset_id")
+      .notNull()
+      .references(() => datasets.id, { onDelete: "cascade" }),
+    split: text("split").$type<"train" | "holdout">().notNull(),
+    /** Chat messages before the ideal reply. */
+    input: text("input", { mode: "json" }).$type<{ role: string; content: string }[]>().notNull(),
+    output: text("output").notNull(),
+    /** For preference data: the worse reply. */
+    rejected: text("rejected"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("dataset_examples_dataset_idx").on(t.datasetId)],
+);
+
+export const trainingJobs = sqliteTable("training_jobs", {
+  id: text("id").primaryKey(),
+  datasetId: text("dataset_id")
+    .notNull()
+    .references(() => datasets.id),
+  baseModelId: text("base_model_id").notNull(),
+  method: text("method").$type<ModelLineage["method"]>().notNull(),
+  /** managed-api | eluk2 | cloud-gpu … see compute targets. */
+  target: text("target").notNull(),
+  externalJobId: text("external_job_id"),
+  status: text("status").$type<"queued" | "running" | "succeeded" | "failed" | "cancelled">().notNull(),
+  estimatedCost: real("estimated_cost"),
+  actualCost: real("actual_cost"),
+  resultModelId: text("result_model_id"),
+  error: text("error"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+});
+
+export type ModelRow = typeof models.$inferSelect;
+export type NewModelRow = typeof models.$inferInsert;

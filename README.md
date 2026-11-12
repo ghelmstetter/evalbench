@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Evalbench
 
-## Getting Started
+A personal LLM eval harness. Compare models from the major labs and many open-weight models on test suites you write: coding, cover letters, creative writing, image generation, or anything else.
 
-First, run the development server:
+Runs locally with your own API keys. A read-only demo build with canned results can be hosted on Vercel.
+
+## Quick start
 
 ```bash
+npm install
+cp .env.example .env.local   # then paste in the keys you have
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000, go to **Models** and press **Refresh all**. OpenRouter's public catalog loads even with no keys, and every provider you have a key for adds its own model list.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+On Windows PowerShell, use `npm.cmd` if script execution is disabled.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How keys are handled
 
-## Learn More
+- Keys live only in `.env.local`, which is git-ignored.
+- They're read by the server and never sent to the browser.
+- The Providers page shows which keys are set, never their values.
 
-To learn more about Next.js, take a look at the following resources:
+## Status
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| # | Milestone | State |
+|---|---|---|
+| 1 | Skeleton: app shell, database, providers, automatic model discovery | Done |
+| 2 | Run engine: suite files, run grid, caching, cost and latency tracking | Next |
+| 3 | Graders: deterministic checks, AI-tell detector, LLM judge panel, code sandbox | |
+| 4 | Starter suites: coding, cover letters, creative writing, image generation | |
+| 5 | Core UI: model and suite pickers, live run view, leaderboard, output viewer | |
+| 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | |
+| 7 | Arena: blind A/B voting with Elo | |
+| 8 | Suite editor | |
+| 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | |
+| 10 | Vercel demo and open-source release | |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Stack
 
-## Deploy on Vercel
+Next.js 16 (App Router), TypeScript, Tailwind CSS 4, SQLite through libSQL and Drizzle ORM. Charts will use Apache ECharts.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The database is a single file at `data/harness.db`, created and migrated on first run. After changing `src/db/schema.ts`, run `npx drizzle-kit generate` to add a migration.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## License
+
+MIT
