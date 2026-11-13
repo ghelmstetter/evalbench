@@ -8,6 +8,8 @@ import { Badge, Card, LabDot, Stat } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatMs } from "@/lib/format";
 import type { CellResult, ModelInfo, SuiteInfo } from "@/server/results";
+import { SERIES } from "@/components/charts/EChart";
+import { CostQualityChart, DistributionChart, ProfileChart } from "./ResultsCharts";
 
 interface Data {
   suites: SuiteInfo[];
@@ -38,7 +40,9 @@ export function LeaderboardView({ data }: { data: Data }) {
   const [family, setFamily] = useState("all");
   const [showMock, setShowMock] = useState(!hasReal);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "overall", dir: -1 });
-  const [picked, setPicked] = useState<string[]>([]);
+  // Up to three picked models. Each keeps its color slot until unpicked, so colors follow the model.
+  const [picked, setPicked] = useState<{ id: string; slot: number }[]>([]);
+  const pickedIds = picked.map((p) => p.id);
 
   const cell = useMemo(() => new Map(data.cells.map((c) => [`${c.modelId}|${c.suiteId}`, c])), [data.cells]);
   const kindSuites = data.suites.filter((s) => kindOf(s) === kind);
@@ -87,7 +91,22 @@ export function LeaderboardView({ data }: { data: Data }) {
   const cheapestGood = comparable.filter((r) => r.overall! >= best.overall! * 0.9 && r.cost != null).sort((a, b) => a.cost! - b.cost!)[0];
 
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "name" || key === "cost" || key === "latency" ? 1 : -1 }));
-  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p.slice(-1), id]));
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      if (p.some((x) => x.id === id)) return p.filter((x) => x.id !== id);
+      const kept = p.length >= 3 ? p.slice(1) : p;
+      const free = [0, 1, 2].find((n) => !kept.some((x) => x.slot === n))!;
+      return [...kept, { id, slot: free }];
+    });
+
+  // Chart data. The profile shows the picked models, or the top three.
+  const profile = (picked.length ? picked.map((p) => ({ row: rows.find((r) => r.model.id === p.id), slot: p.slot })) : comparable.slice(0, 3).map((row, slot) => ({ row, slot })))
+    .filter((x): x is { row: (typeof rows)[number]; slot: number } => !!x.row)
+    .map(({ row, slot }) => ({ id: row.model.id, name: row.model.name, slot, scores: shownSuites.map((s) => cell.get(`${row.model.id}|${s.id}`)?.score ?? null) }));
+  const costPoints = rows
+    .filter((r) => r.overall != null && r.cost != null)
+    .map((r) => ({ id: r.model.id, name: r.model.name, cost: r.cost!, score: r.overall!, note: r.coverage < shownSuites.length ? `Ran ${r.coverage} of ${shownSuites.length} suites` : undefined }));
+  const distribution = rows.slice(0, 12).map((r) => ({ id: r.model.id, name: r.model.name, scores: r.cells.flatMap((c) => c.caseScores ?? []) }));
 
   if (!data.cells.length)
     return (
@@ -169,16 +188,37 @@ export function LeaderboardView({ data }: { data: Data }) {
         </div>
       </Card>
 
+      {/* Charts */}
+      {rows.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-5">
+            <ChartTitle title="Cost vs. quality" detail="Higher and further left is better. The dashed line joins the models nothing beats for the money." />
+            {costPoints.length ? <CostQualityChart points={costPoints} /> : <EmptyChart text="No costs recorded yet." />}
+          </Card>
+          <Card className="p-5">
+            <ChartTitle
+              title={shownSuites.length >= 3 ? "Strengths by suite" : "Scores by suite"}
+              detail={picked.length ? "The models you ticked. Untick to go back to the top three." : "The top three. Tick up to three models in the table to choose."}
+            />
+            {profile.length && shownSuites.length ? <ProfileChart models={profile} suites={shownSuites} /> : <EmptyChart text="Pick at least one suite." />}
+          </Card>
+          <Card className="p-5 lg:col-span-2">
+            <ChartTitle title="How consistent each model is" detail="Every case's score as a dot; the box spans the middle half, with the median marked. A narrow box means the model does about as well on every case." />
+            <DistributionChart models={distribution} />
+          </Card>
+        </div>
+      )}
+
       {/* Table */}
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <span className="text-xs text-faint">Scores are out of 100. Tick two models to compare them case by case.</span>
+          <span className="text-xs text-faint">Scores are out of 100. Tick models to chart them; tick two to compare them case by case.</span>
           {picked.length === 2 ? (
-            <Link href={`/results/compare?a=${encodeURIComponent(picked[0])}&b=${encodeURIComponent(picked[1])}`} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong">
+            <Link href={`/results/compare?a=${encodeURIComponent(pickedIds[0])}&b=${encodeURIComponent(pickedIds[1])}`} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong">
               <GitCompareArrows className="size-3.5" /> Compare
             </Link>
           ) : (
-            <span className="text-xs text-faint">{picked.length}/2 picked</span>
+            <span className="text-xs text-faint">{picked.length === 3 ? "Pick exactly two to compare" : `${picked.length}/2 picked to compare`}</span>
           )}
         </div>
         <div className="overflow-x-auto">
@@ -213,11 +253,17 @@ export function LeaderboardView({ data }: { data: Data }) {
             <tbody className="divide-y divide-line">
               {rows.map((r, i) => {
                 const partial = r.coverage < shownSuites.length;
-                const on = picked.includes(r.model.id);
+                const pick = picked.find((p) => p.id === r.model.id);
+                const on = !!pick;
                 return (
                   <tr key={r.model.id} className={cn("transition-colors", on ? "bg-accent-soft/50" : "hover:bg-hover/50")}>
                     <td className="px-3 py-2">
-                      <button onClick={() => togglePick(r.model.id)} className={cn("flex size-4 items-center justify-center rounded border", on ? "border-accent bg-accent text-white" : "border-line-strong")} aria-label={`Pick ${r.model.name} to compare`}>
+                      <button
+                        onClick={() => togglePick(r.model.id)}
+                        className={cn("flex size-4 items-center justify-center rounded border", !on && "border-line-strong")}
+                        style={pick ? { background: SERIES[pick.slot], borderColor: SERIES[pick.slot], color: "#fff" } : undefined}
+                        aria-label={`Pick ${r.model.name} for the charts and comparison`}
+                      >
                         {on && <Check className="size-3" strokeWidth={3} />}
                       </button>
                     </td>
@@ -315,4 +361,17 @@ function cellTitle(c: CellResult, s: SuiteInfo) {
   ];
   if (c.stale) lines.push("The suite has changed since this run.");
   return lines.join("\n");
+}
+
+function ChartTitle({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="mb-2">
+      <h2 className="font-semibold">{title}</h2>
+      <p className="mt-0.5 text-xs text-faint">{detail}</p>
+    </div>
+  );
+}
+
+function EmptyChart({ text }: { text: string }) {
+  return <div className="flex h-72 items-center justify-center text-sm text-faint">{text}</div>;
 }

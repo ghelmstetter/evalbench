@@ -11,6 +11,8 @@ import type { TellConfig } from "@/lib/tells";
 import type { CaseCell, ModelInfo } from "@/server/results";
 import { AnswerText, GraderResults } from "@/app/runs/[id]/GraderResults";
 import { AnswerImages, AttachmentStrip, imageUrl } from "@/app/runs/[id]/ImageViews";
+import { CostQualityChart } from "../../ResultsCharts";
+import { TrendChart, type TrendSeries } from "./TrendChart";
 
 interface Summary {
   score: number | null;
@@ -37,6 +39,7 @@ interface Data {
   suite: { id: string; name: string; description: string; category: string };
   cases: { id: string; title: string; prompt: string; output: string; tags: string[] }[];
   rows: Row[];
+  history: TrendSeries[];
 }
 
 const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}`);
@@ -130,6 +133,27 @@ export function SuiteResultsView({ data, focusModel, initialCase, tellConfig }: 
             </table>
           </div>
         </Card>
+
+        {/* Charts */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-5">
+            <h2 className="font-semibold">Score over time</h2>
+            <p className="mt-0.5 mb-2 text-xs text-faint">Each point is one run of this suite. Hover for the date and run.</p>
+            {data.history.some((s) => s.points.length > 1) ? (
+              <TrendChart series={data.history} />
+            ) : (
+              <div className="flex h-72 items-center justify-center px-6 text-center text-sm text-faint">Each model has run this suite once. Run it again (after a model update, or with a changed prompt) to see how scores move.</div>
+            )}
+          </Card>
+          <Card className="p-5">
+            <h2 className="font-semibold">Cost vs. quality</h2>
+            <p className="mt-0.5 mb-2 text-xs text-faint">On this suite alone. The dashed line joins the models nothing beats for the money.</p>
+            <CostQualityChart
+              height="h-72"
+              points={data.rows.filter((r) => r.summary.score != null && r.summary.costPerTask != null).map((r) => ({ id: r.model.id, name: r.model.name, cost: r.summary.costPerTask!, score: r.summary.score! }))}
+            />
+          </Card>
+        </div>
 
         {/* Case matrix */}
         <Card className="p-5">

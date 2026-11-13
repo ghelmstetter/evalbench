@@ -43,6 +43,8 @@ export interface CellResult {
   variety: number | null;
   /** The suite has changed since this run. */
   stale: boolean;
+  /** Each graded case's score (mean over repeats), for distribution charts. */
+  caseScores: number[];
 }
 
 export interface SuiteInfo {
@@ -174,6 +176,7 @@ function summarize(items: ItemRow[], totalCases: number) {
   const done = items.filter((i) => i.status === "done");
   return {
     score: mean(caseScores),
+    caseScores: caseScores.map((x) => +x.toFixed(4)),
     cases: caseScores.length,
     totalCases,
     perfect,
@@ -284,7 +287,34 @@ export async function suiteResults(suiteId: string) {
     };
   });
   rows.sort((a, b) => (b.summary.score ?? -1) - (a.summary.score ?? -1));
-  return { suite: { id: suiteId, name: base?.name ?? suiteId, description: base?.description ?? "", category: base?.category ?? "general" }, cases: caseList, rows };
+  return { history: await suiteHistory(suiteId, models), suite: { id: suiteId, name: base?.name ?? suiteId, description: base?.description ?? "", category: base?.category ?? "general" }, cases: caseList, rows };
+}
+
+/** Every run of a suite, per model, oldest first: how scores moved over time. */
+async function suiteHistory(suiteId: string, models: Awaited<ReturnType<typeof listModels>>) {
+  const db = await getDb();
+  const rows = await db
+    .select({ runId: schema.runItems.runId, modelId: schema.runItems.modelId, caseId: schema.runItems.caseId, score: schema.runItems.score, createdAt: schema.runs.createdAt })
+    .from(schema.runItems)
+    .innerJoin(schema.runs, eq(schema.runs.id, schema.runItems.runId))
+    .where(and(eq(schema.runItems.suiteId, suiteId), eq(schema.runItems.status, "done")));
+  const byRun = new Map<string, { modelId: string; runId: string; at: number; cases: Map<string, number[]> }>();
+  for (const r of rows) {
+    if (r.score == null) continue;
+    const k = `${r.modelId}|${r.runId}`;
+    const e = byRun.get(k) ?? { modelId: r.modelId, runId: r.runId, at: r.createdAt.getTime(), cases: new Map() };
+    e.cases.set(r.caseId, [...(e.cases.get(r.caseId) ?? []), r.score]);
+    byRun.set(k, e);
+  }
+  const series = new Map<string, { model: ModelInfo; points: { runId: string; at: number; score: number; cases: number }[] }>();
+  for (const e of byRun.values()) {
+    const caseMeans = [...e.cases.values()].map((xs) => mean(xs)!);
+    const s = series.get(e.modelId) ?? { model: modelInfo(models, e.modelId), points: [] };
+    s.points.push({ runId: e.runId, at: e.at, score: mean(caseMeans)!, cases: caseMeans.length });
+    series.set(e.modelId, s);
+  }
+  for (const s of series.values()) s.points.sort((a, b) => a.at - b.at);
+  return [...series.values()];
 }
 
 /** Every model's answers to one case (all repeats), with grader details. */

@@ -28,6 +28,13 @@ The **Results** page ranks every model you've tested, with a cell for each suite
 - Tick two models to compare them **head to head**: cases won, tied and lost on every suite both have run, biggest gaps first.
 - A dot marks results from an older version of a suite, so you know to re-run them.
 
+Charts (Apache ECharts, colors validated for color-blind readers on the dark surface):
+
+- **Cost vs. quality**: score against cost per task on a log scale. The dashed frontier joins the models nothing beats for the money.
+- **Strengths by suite**: a radar of the top three models (or the ones you tick) across the suites they all ran; grouped bars when there are fewer than three.
+- **How consistent each model is**: a box plot of case scores, with every case as a dot.
+- On each suite page: **score over time** across runs, and cost vs. quality for that suite alone.
+
 ## Spending controls
 
 - **Estimates before you start:** the likely cost (from past answer lengths, or the suite's typical length) and the worst case (every answer hitting its length limit), per model and per suite.
@@ -83,15 +90,15 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 3 | Graders: AI-tell detector, LLM judge panel, code sandbox (needs Docker Desktop) | Done |
 | 4 | Starter suites: coding, cover letters, creative writing, image generation and understanding | Done |
 | 5 | Results: leaderboard, comparisons, output viewer | Done |
-| 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Next |
-| 7 | Arena: blind A/B voting with Elo | |
+| 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Done |
+| 7 | Arena: blind A/B voting with Elo | Next |
 | 8 | Suite editor | |
 | 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | |
 | 10 | Vercel demo and open-source release | |
 
 ## Stack
 
-Next.js 16 (App Router), TypeScript, Tailwind CSS 4, the Vercel AI SDK for model calls, SQLite through libSQL and Drizzle ORM. Charts will use Apache ECharts.
+Next.js 16 (App Router), TypeScript, Tailwind CSS 4, the Vercel AI SDK for model calls, SQLite through libSQL and Drizzle ORM. Charts use Apache ECharts.
 
 After changing `src/db/schema.ts`, run `npx drizzle-kit generate` to add a migration. It's applied automatically on the next request.
 
