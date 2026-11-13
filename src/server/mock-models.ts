@@ -111,7 +111,13 @@ export async function callMock(req: CallRequest, onFirstToken: () => void): Prom
       else if (/thank-you note/i.test(prompt))
         text =
           "Dear Sam, I am genuinely thrilled to express my heartfelt gratitude — it's not just a thank-you, it's a testament to the rich tapestry of our vibrant neighborhood. Your meticulous care for Biscuit truly showcases your unwavering kindness. In today's fast-paced world, it's worth noting that such seamless support is a beacon of hope!";
-      else {
+      else if ((req.temperature ?? 0) > 0 && !ANSWERS.some(([re]) => re.test(prompt))) {
+        // With some temperature, ramble differently each time, so repeats vary like a real model's.
+        const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+        const openers = ["Great question!", "What a wonderful prompt.", "Let's dive in.", "Here's the thing.", "Buckle up."];
+        const middles = ["It's not just a story — it's a journey.", "The rain fell like a quiet promise.", "In a world of noise, she listened.", "The kettle sang a song of tiny rebellions.", "He realized, at last, that home was a feeling.", "Time seemed to hold its breath.", "The city hummed with a vibrant, restless tapestry."];
+        text = [pick(openers), ...Array.from({ length: 14 }, () => pick(middles)), "I hope this resonates!"].join(" ");
+      } else {
         const answer = ANSWERS.find(([re]) => re.test(prompt))?.[1] ?? "an excellent question";
         text = `Great question! Let's dive in. It's not just about the answer — it's about the journey. After meticulous reflection, the answer is ${answer}. I hope this helps! `.repeat(3).trim();
       }

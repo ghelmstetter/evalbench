@@ -18,6 +18,16 @@ To try a run without spending anything, go to **New run**, pick the **Smoke test
 
 On Windows PowerShell, use `npm.cmd` if script execution is disabled.
 
+## Results
+
+The **Results** page ranks every model you've tested, with a cell for each suite. Each cell uses the model's most recent run of that suite, so re-running replaces old numbers instead of averaging with them. Scores are averaged over a case's repeats first, then across cases.
+
+- Text and image models have separate boards. Pick which suites count toward the overall score; models that ran every picked suite rank first.
+- Open a suite to see every case for every model, then click a case to read all the answers side by side, with their grader details.
+- With repeats, a suite shows each model's **repeat spread** (how much its score moves between tries) and **variety** (how different its repeated answers are, which matters for creative work).
+- Tick two models to compare them **head to head**: cases won, tied and lost on every suite both have run, biggest gaps first.
+- A dot marks results from an older version of a suite, so you know to re-run them.
+
 ## Spending controls
 
 - **Estimates before you start:** the likely cost (from past answer lengths, or the suite's typical length) and the worst case (every answer hitting its length limit), per model and per suite.
@@ -72,8 +82,8 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 2 | Run engine: suite files, run grid, caching, cost and latency tracking, spending limits, command line | Done |
 | 3 | Graders: AI-tell detector, LLM judge panel, code sandbox (needs Docker Desktop) | Done |
 | 4 | Starter suites: coding, cover letters, creative writing, image generation and understanding | Done |
-| 5 | Results: leaderboard, comparisons, output viewer | Next |
-| 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | |
+| 5 | Results: leaderboard, comparisons, output viewer | Done |
+| 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Next |
 | 7 | Arena: blind A/B voting with Elo | |
 | 8 | Suite editor | |
 | 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | |

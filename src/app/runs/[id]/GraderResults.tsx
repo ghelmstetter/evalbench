@@ -128,9 +128,9 @@ function JudgeResult({ s }: { s: Score }) {
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="@container space-y-4">
         {d.criteria && d.criteria.length > 1 && (
-          <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-1.5 @lg:grid-cols-2">
             {d.criteria.map((c) => (
               <div key={c.name} className="flex items-center gap-2 text-xs">
                 <span className="min-w-0 flex-1 truncate text-muted">{c.name}</span>

@@ -33,6 +33,33 @@ function loadAttachment(rel: string): Attachment {
   return att;
 }
 
+/**
+ * What a suite asks, as a short hash: changes when prompts, graders or
+ * limits change. Results recompute it from each run's saved copy of the
+ * suite, so it stays comparable even if this formula changes.
+ */
+export function suiteFingerprint(cases: Partial<RenderedCase>[]): string {
+  return crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify(
+        cases.map(({ id, system, messages, graders, maxOutputTokens, temperature, output, image, attachments }) => ({
+          id,
+          system,
+          messages,
+          graders,
+          maxOutputTokens,
+          temperature,
+          ...(output === "image" ? { output, image } : {}),
+          ...(attachments?.length ? { a: attachments.map((x) => x.sha) } : {}),
+        })),
+        // Line endings never count as a change.
+      ).replace(/\\r/g, ""),
+    )
+    .digest("hex")
+    .slice(0, 12);
+}
+
 /** An attachment's bytes, for sending to a model. */
 export function readAttachment(a: Attachment): Buffer {
   return fs.readFileSync(suiteFile(a.path, `attachment "${a.path}"`));
@@ -59,7 +86,8 @@ function loadFile(file: string): LoadedSuite {
 
   const fixtureVars: Record<string, string> = {};
   for (const [name, rel] of Object.entries(s.fixtures)) {
-    fixtureVars[name] = fs.readFileSync(suiteFile(rel, `fixture "${name}"`), "utf8").trim();
+    // Normalize line endings, so a git checkout on Windows doesn't change prompts (and miss the cache).
+    fixtureVars[name] = fs.readFileSync(suiteFile(rel, `fixture "${name}"`), "utf8").replace(/\r\n?/g, "\n").trim();
   }
 
   const seen = new Set<string>();
@@ -107,11 +135,7 @@ function loadFile(file: string): LoadedSuite {
     };
   });
 
-  const hash = crypto
-    .createHash("sha256")
-    .update(JSON.stringify(cases.map(({ id, system, messages, graders, maxOutputTokens, temperature, output, image, attachments }) => ({ id, system, messages, graders, maxOutputTokens, temperature, output, image, a: attachments.map((a) => a.sha) }))))
-    .digest("hex")
-    .slice(0, 12);
+  const hash = suiteFingerprint(cases);
 
   return {
     id: s.id,
