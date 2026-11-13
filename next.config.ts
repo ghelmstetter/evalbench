@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   // dynamically (`export const dynamic = "force-dynamic"`) rather than using
   // Cache Components.
   serverExternalPackages: ["@libsql/client", "libsql"],
+  // Files the server reads at runtime, which a serverless deploy (Vercel) must ship with
+  // every function: suites, the AI-tell rules, migrations and the demo snapshot.
+  outputFileTracingIncludes: {
+    "/**": ["./suites/**/*", "./config/**/*", "./drizzle/**/*", "./demo/**/*"],
+  },
   experimental: {
     // The dev MCP server also writes every browser console message to
     // .next/dev/logs. On Windows the file watcher picked those writes up,

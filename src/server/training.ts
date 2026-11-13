@@ -14,7 +14,7 @@ import { listModels } from "./models";
 /* Targets                                                           */
 /* ---------------------------------------------------------------- */
 
-export type TargetId = "mock" | "openai" | "together" | "eluk2" | "cloud";
+export type TargetId = "mock" | "openai" | "together" | "home" | "cloud";
 type Method = ModelLineage["method"];
 type JobRow = typeof schema.trainingJobs.$inferSelect;
 
@@ -253,11 +253,11 @@ const togetherTarget: Target = {
   },
 };
 
-/* --- The Evalbench worker: eluk2 on the home network, or a cloud GPU --- */
+/* --- The Evalbench worker: a GPU machine on your network, or a cloud GPU --- */
 
-function workerTarget(id: "eluk2" | "cloud"): Target {
-  const urlEnv = id === "eluk2" ? "EVALBENCH_WORKER_URL" : "EVALBENCH_CLOUD_WORKER_URL";
-  const tokenEnv = id === "eluk2" ? "EVALBENCH_WORKER_TOKEN" : "EVALBENCH_CLOUD_WORKER_TOKEN";
+function workerTarget(id: "home" | "cloud"): Target {
+  const urlEnv = id === "home" ? "EVALBENCH_WORKER_URL" : "EVALBENCH_CLOUD_WORKER_URL";
+  const tokenEnv = id === "home" ? "EVALBENCH_WORKER_TOKEN" : "EVALBENCH_CLOUD_WORKER_TOKEN";
   const url = () => env(urlEnv).replace(/\/+$/, "");
   const key = () => env(tokenEnv) || undefined;
   return {
@@ -278,17 +278,17 @@ function workerTarget(id: "eluk2" | "cloud"): Target {
       const hourly = Number(env("EVALBENCH_CLOUD_GPU_HOURLY")) || 1.1;
       return {
         id,
-        name: id === "eluk2" ? "eluk2 (home GPU)" : "Cloud GPU",
+        name: id === "home" ? env("EVALBENCH_WORKER_NAME") || "Your GPU" : "Cloud GPU",
         kind: "worker",
         blurb:
-          id === "eluk2"
-            ? `QLoRA fine-tunes and distillation on your RTX 2070 Super (8 GB). Best for models up to about 3B; 7–8B fits with short examples.${gpu ? ` Connected: ${gpu}.` : ""}`
+          id === "home"
+            ? `QLoRA fine-tunes and distillation on a GPU machine you run the worker on. With 8 GB, models up to about 3B fit well, and 7–8B with short examples.${gpu ? ` Connected: ${gpu}.` : ""}`
             : `The same worker on a rented GPU with 24 GB or more (Modal or RunPod), for 7–14B models and logit distillation. Billed by the hour; stopped at your time limit and cap.${gpu ? ` Connected: ${gpu}.` : ""}`,
         available,
         reason,
         methods: ["sft", "dpo", "distill-output", "distill-logits"],
         suggestions:
-          id === "eluk2"
+          id === "home"
             ? [
                 { id: "unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit", note: "Fast; comfortable in 8 GB." },
                 { id: "unsloth/Llama-3.2-3B-Instruct-bnb-4bit", note: "Fits 8 GB well." },
@@ -298,9 +298,9 @@ function workerTarget(id: "eluk2" | "cloud"): Target {
                 { id: "unsloth/Qwen2.5-7B-Instruct-bnb-4bit", note: "Comfortable on 24 GB." },
                 { id: "unsloth/Qwen2.5-14B-Instruct-bnb-4bit", note: "Needs 24 GB or more." },
               ],
-        pricing: id === "eluk2" ? "free" : "per-hour",
-        defaultPrice: id === "eluk2" ? 0 : hourly,
-        priceNote: id === "eluk2" ? "Your own GPU: no charge beyond electricity." : "USD per GPU hour (set EVALBENCH_CLOUD_GPU_HOURLY). Charged while the job runs, including model download.",
+        pricing: id === "home" ? "free" : "per-hour",
+        defaultPrice: id === "home" ? 0 : hourly,
+        priceNote: id === "home" ? "Your own GPU: no charge beyond electricity." : "USD per GPU hour (set EVALBENCH_CLOUD_GPU_HOURLY). Charged while the job runs, including model download.",
       };
     },
     async start(job, files) {
@@ -333,7 +333,7 @@ function workerTarget(id: "eluk2" | "cloud"): Target {
   };
 }
 
-const TARGETS: Record<TargetId, Target> = { mock: mockTarget, openai: openaiTarget, together: togetherTarget, eluk2: workerTarget("eluk2"), cloud: workerTarget("cloud") };
+const TARGETS: Record<TargetId, Target> = { mock: mockTarget, openai: openaiTarget, together: togetherTarget, home: workerTarget("home"), cloud: workerTarget("cloud") };
 
 export async function listTargets(): Promise<TargetInfo[]> {
   return Promise.all((Object.keys(TARGETS) as TargetId[]).map((id) => TARGETS[id].info()));
@@ -383,7 +383,7 @@ export async function estimateJob(req: JobRequest) {
     minutes = Math.min(req.timeLimitMin, 8 + trained / 3_000);
     cost = (minutes / 60) * req.price;
     notes.push(`Cloud time is billed until the job ends; the ${req.timeLimitMin}-minute limit caps it at ${(req.timeLimitMin / 60) * req.price < 1000 ? `$${((req.timeLimitMin / 60) * req.price).toFixed(2)}` : "a lot"}.`);
-  } else if (req.target === "eluk2") minutes = 5 + trained / 2_500;
+  } else if (req.target === "home") minutes = 5 + trained / 2_500;
   else minutes = MOCK_SECONDS / 60;
   if (cost > req.costCap) blocked.push(`The estimate ($${cost.toFixed(2)}) is above your cap ($${req.costCap}).`);
   const budgets = await getBudgets();
@@ -457,7 +457,7 @@ export async function cancelJob(id: string, reason = "Cancelled") {
 /* Polling and the watchdog                                          */
 /* ---------------------------------------------------------------- */
 
-const POLL_MS: Record<TargetId, number> = { mock: 2000, openai: 20_000, together: 20_000, eluk2: 5000, cloud: 10_000 };
+const POLL_MS: Record<TargetId, number> = { mock: 2000, openai: 20_000, together: 20_000, home: 5000, cloud: 10_000 };
 const g = globalThis as unknown as { __trainPoller?: ReturnType<typeof setInterval>; __trainPolling?: boolean };
 
 /** Poll running jobs in the background while any exist. Safe to call often. */

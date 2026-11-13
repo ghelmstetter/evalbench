@@ -1,13 +1,17 @@
 {
-  "name": "llm-eval-harness",
+  "name": "evalbench",
   "version": "0.1.0",
   "private": true,
+  "description": "Compare frontier and open-weight models on your own test suites, with judges, charts, a blind arena and fine-tuning experiments.",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "eval": "tsx --conditions=react-server scripts/evalbench.ts"
+    "typecheck": "tsc --noEmit",
+    "eval": "tsx --conditions=react-server scripts/evalbench.ts",
+    "export-demo": "tsx --conditions=react-server scripts/export-demo.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.102",

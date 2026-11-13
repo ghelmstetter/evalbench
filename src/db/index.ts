@@ -21,7 +21,15 @@ function defaultDataDir(): string {
   return path.join(process.env.XDG_DATA_HOME ?? path.join(home, ".local", "share"), "evalbench");
 }
 
-export const DB_FILE = process.env.HARNESS_DB_FILE?.trim() || path.join(defaultDataDir(), "harness.db");
+/**
+ * The demo build (NEXT_PUBLIC_DEMO_MODE=true) serves a snapshot shipped in demo/.
+ * Serverless filesystems are read-only except the temp folder, so it's copied there
+ * on first use; writes are blocked anyway, and a fresh instance starts from the snapshot.
+ */
+const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+export const DEMO_SNAPSHOT_DIR = path.join(process.cwd(), "demo");
+
+export const DB_FILE = DEMO ? path.join(os.tmpdir(), "evalbench-demo", "harness.db") : process.env.HARNESS_DB_FILE?.trim() || path.join(defaultDataDir(), "harness.db");
 /** Generated images and other files live next to the database. */
 export const DATA_DIR = path.dirname(DB_FILE);
 const LEGACY_DB = path.join(process.cwd(), "data", "harness.db");
@@ -39,8 +47,17 @@ const journalStamp = () => {
   }
 };
 
+function copyDemoSnapshot() {
+  const src = path.join(DEMO_SNAPSHOT_DIR, "harness.db");
+  if (!fs.existsSync(src)) throw new Error("Demo mode is on, but demo/harness.db is missing. Create it with `npm run export-demo`.");
+  if (!fs.existsSync(DB_FILE)) fs.copyFileSync(src, DB_FILE);
+  const images = path.join(DEMO_SNAPSHOT_DIR, "images");
+  if (fs.existsSync(images)) fs.cpSync(images, path.join(DATA_DIR, "images"), { recursive: true, force: false });
+}
+
 async function open(): Promise<Db> {
   fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+  if (DEMO) copyDemoSnapshot();
   // One-time move from the old location inside the project.
   if (!fs.existsSync(DB_FILE) && fs.existsSync(LEGACY_DB)) {
     for (const suffix of ["", "-wal", "-shm"]) if (fs.existsSync(LEGACY_DB + suffix)) fs.copyFileSync(LEGACY_DB + suffix, DB_FILE + suffix);

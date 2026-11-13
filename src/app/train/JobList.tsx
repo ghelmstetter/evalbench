@@ -30,7 +30,7 @@ export interface Job {
 
 const TONE: Record<Job["status"], "neutral" | "accent" | "good" | "warn" | "bad"> = { queued: "neutral", running: "accent", succeeded: "good", failed: "bad", cancelled: "warn" };
 const LABEL: Record<Job["status"], string> = { queued: "Queued", running: "Training", succeeded: "Done", failed: "Failed", cancelled: "Stopped" };
-const TARGET: Record<string, string> = { mock: "Mock", openai: "OpenAI", together: "Together", eluk2: "eluk2", cloud: "Cloud GPU" };
+const TARGET: Record<string, string> = { mock: "Mock", openai: "OpenAI", together: "Together", home: "home", cloud: "Cloud GPU" };
 const METHOD: Record<string, string> = { sft: "fine-tune", dpo: "preference", "distill-output": "distill (answers)", "distill-logits": "distill (logits)" };
 
 /** Jobs, refreshed every few seconds while any are running. */

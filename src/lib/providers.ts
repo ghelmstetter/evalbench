@@ -10,7 +10,7 @@ export interface ProviderDef {
   kind: ProviderKind;
   /** Env var holding the API key. Local providers have none. */
   keyEnv?: string;
-  /** Env var that overrides the base URL (used for local servers, e.g. eluk2). */
+  /** Env var that overrides the base URL (used for local servers, e.g. another machine on your network). */
   baseUrlEnv?: string;
   defaultBaseUrl: string;
   /** Hosts open-weight models from many labs rather than its own. */
@@ -30,7 +30,7 @@ export const PROVIDERS: ProviderDef[] = [
   { id: "groq", name: "Groq", kind: "openai-compatible", keyEnv: "GROQ_API_KEY", defaultBaseUrl: "https://api.groq.com/openai/v1", host: "open-weight-host", keyUrl: "https://console.groq.com/keys", blurb: "Very fast inference for open-weight models." },
   { id: "together", name: "Together AI", kind: "together", keyEnv: "TOGETHER_API_KEY", defaultBaseUrl: "https://api.together.xyz/v1", host: "open-weight-host", keyUrl: "https://api.together.ai/settings/api-keys", blurb: "Open-weight models, plus LoRA fine-tuning." },
   { id: "fireworks", name: "Fireworks AI", kind: "openai-compatible", keyEnv: "FIREWORKS_API_KEY", defaultBaseUrl: "https://api.fireworks.ai/inference/v1", host: "open-weight-host", keyUrl: "https://fireworks.ai/account/api-keys", blurb: "Open-weight models, plus fine-tuning." },
-  { id: "ollama", name: "Ollama", kind: "ollama", baseUrlEnv: "OLLAMA_BASE_URL", defaultBaseUrl: "http://localhost:11434", host: "local", keyUrl: "https://ollama.com/download", blurb: "Models on your own machine. Point OLLAMA_BASE_URL at eluk2 to use its GPU." },
+  { id: "ollama", name: "Ollama", kind: "ollama", baseUrlEnv: "OLLAMA_BASE_URL", defaultBaseUrl: "http://localhost:11434", host: "local", keyUrl: "https://ollama.com/download", blurb: "Models on your own machine. Point OLLAMA_BASE_URL at another machine to use its GPU." },
   { id: "lmstudio", name: "LM Studio", kind: "openai-compatible", baseUrlEnv: "LMSTUDIO_BASE_URL", defaultBaseUrl: "http://localhost:1234/v1", host: "local", keyUrl: "https://lmstudio.ai", blurb: "Local models through LM Studio's server." },
   { id: "mock", name: "Mock models", kind: "mock", defaultBaseUrl: "(built in)", host: "local", blurb: "Free fake models for testing runs, budgets and errors. Turn off with EVALBENCH_MOCK=false." },
 ];

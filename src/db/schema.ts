@@ -133,7 +133,7 @@ export const trainingJobs = sqliteTable("training_jobs", {
     .references(() => datasets.id),
   baseModelId: text("base_model_id").notNull(),
   method: text("method").$type<ModelLineage["method"]>().notNull(),
-  /** managed-api | eluk2 | cloud-gpu … see compute targets. */
+  /** mock | openai | together | home | cloud: see the compute targets. */
   target: text("target").notNull(),
   externalJobId: text("external_job_id"),
   status: text("status").$type<"queued" | "running" | "succeeded" | "failed" | "cancelled">().notNull(),

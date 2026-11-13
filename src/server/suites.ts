@@ -7,7 +7,8 @@ import { SuiteSpec, type Attachment, type LoadedSuite, type RenderedCase, type S
 
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 
-export const SUITES_DIR = process.env.EVALBENCH_SUITES_DIR ?? path.join(process.cwd(), "suites");
+// A fixed folder, so the production bundler can see exactly which files the server reads.
+export const SUITES_DIR = path.join(process.cwd(), "suites");
 
 /** A file inside the suites folder. `name.local.ext` next to `name.ext` wins, so personal files stay out of git. */
 export function suiteFile(rel: string, what: string): string {

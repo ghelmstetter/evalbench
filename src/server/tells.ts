@@ -4,7 +4,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { compileRules, type TellConfig } from "@/lib/tells";
 
-export const TELLS_FILE = process.env.EVALBENCH_TELLS_FILE ?? path.join(process.cwd(), "config", "ai-tells.yaml");
+export const TELLS_FILE = path.join(process.cwd(), "config", "ai-tells.yaml");
 
 let cache: { mtime: number; config: TellConfig; compiled: ReturnType<typeof compileRules> } | null = null;
 

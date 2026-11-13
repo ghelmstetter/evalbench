@@ -2,7 +2,7 @@
 Evalbench training worker.
 
 A small HTTP server that runs fine-tuning and distillation jobs, one at a
-time, on whatever GPU it's running on: eluk2 at home, or a rented cloud GPU.
+time, on whatever GPU it's running on: a PC at home, or a rented cloud GPU.
 Evalbench submits jobs, polls their status and cancels them; this server
 never decides anything about money, but it does enforce each job's time
 limit itself, as a second line of defense.

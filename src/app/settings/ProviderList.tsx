@@ -17,7 +17,7 @@ const GROUPS: { host: ProviderDef["host"]; title: string; blurb: string }[] = [
   { host: "lab", title: "Labs", blurb: "Model makers selling their own models." },
   { host: "aggregator", title: "Aggregator", blurb: "One key for models from every lab." },
   { host: "open-weight-host", title: "Open-weight hosts", blurb: "Fast, cheap hosting for open models, and fine-tuning." },
-  { host: "local", title: "Local", blurb: "Models on this machine or on eluk2. No key needed, just a running server." },
+  { host: "local", title: "Local", blurb: "Models on this machine or another on your network. No key needed, just a running server." },
 ];
 
 export function ProviderList({ rows, demo }: { rows: Row[]; demo: boolean }) {

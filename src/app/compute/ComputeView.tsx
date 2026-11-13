@@ -19,18 +19,18 @@ interface Target {
 const SETUP: Record<string, string[]> = {
   openai: ["Add OPENAI_API_KEY to .env.local and restart Evalbench."],
   together: ["Add TOGETHER_API_KEY to .env.local and restart Evalbench."],
-  eluk2: [
-    "On eluk2, install the NVIDIA driver, Docker Desktop with WSL 2 and its GPU support (see worker/README.md).",
+  home: [
+    "On the GPU machine, install the NVIDIA driver and Docker with GPU support (on Windows, Docker Desktop with WSL 2). See worker/README.md.",
     "Run the worker: docker run --gpus all -p 8800:8800 -e WORKER_TOKEN=… -v evalbench-runs:/runs evalbench-worker",
-    "On eluk1, set EVALBENCH_WORKER_URL=http://eluk2:8800 and EVALBENCH_WORKER_TOKEN in .env.local.",
+    "Where Evalbench runs, set EVALBENCH_WORKER_URL=http://<that machine>:8800 and EVALBENCH_WORKER_TOKEN in .env.local.",
   ],
   cloud: ["Deploy the worker to Modal with worker/modal_app.py (or run the Docker image on RunPod).", "Set EVALBENCH_CLOUD_WORKER_URL, EVALBENCH_CLOUD_WORKER_TOKEN and EVALBENCH_CLOUD_GPU_HOURLY in .env.local."],
 };
 
-const ICON: Record<string, typeof Cpu> = { mock: Zap, openai: Server, together: Server, eluk2: Laptop, cloud: Cloud };
+const ICON: Record<string, typeof Cpu> = { mock: Zap, openai: Server, together: Server, home: Laptop, cloud: Cloud };
 
 export function ComputeView({ targets, jobs, datasetNames, demo }: { targets: Target[]; jobs: Job[]; datasetNames: Record<string, string>; demo: boolean }) {
-  const billing = jobs.filter((j) => (j.status === "running" || j.status === "queued") && j.target !== "mock" && j.target !== "eluk2");
+  const billing = jobs.filter((j) => (j.status === "running" || j.status === "queued") && j.target !== "mock" && j.target !== "home");
   return (
     <div className="space-y-6 p-4 md:p-8">
       <Card className={cn("flex flex-wrap items-center gap-4 p-5", billing.length && "border-warn/50")}>
@@ -77,16 +77,20 @@ export function ComputeView({ targets, jobs, datasetNames, demo }: { targets: Ta
       </div>
 
       <Card className="p-5 text-sm">
-        <h2 className="font-semibold">Your hardware</h2>
+        <h2 className="font-semibold">What fits where</h2>
+        <p className="mt-0.5 text-xs text-faint">QLoRA fine-tuning in 4-bit. Longer examples need more memory.</p>
         <ul className="mt-2 space-y-1.5 text-muted">
           <li>
-            <span className="font-medium text-fg">eluk1</span> (this machine): GTX 1050, 2 GB. Runs Evalbench, API calls and the Docker code sandbox. Too small for training.
+            <span className="font-medium text-fg">Under 6 GB</span>: too small for training. Fine for running Evalbench, API calls and the code sandbox.
           </li>
           <li>
-            <span className="font-medium text-fg">eluk2</span>: RTX 2070 Super, 8 GB. QLoRA on 1–3B models comfortably, 7–8B with short examples, and logit distillation from a 7B teacher to a 1.5B student (the teacher runs first, then is unloaded).
+            <span className="font-medium text-fg">8 GB</span> (an RTX 2070 or 3060 Ti, say): 1–3B models comfortably, 7–8B with short examples, and logit distillation from a 7B teacher to a 1.5B student, since the teacher runs first and is unloaded.
           </li>
           <li>
-            <span className="font-medium text-fg">Cloud GPU</span>: 24 GB or more (A10G, A100, H100) for 7–14B fine-tunes and larger teachers, billed only while it runs.
+            <span className="font-medium text-fg">12–16 GB</span>: 7–8B models comfortably.
+          </li>
+          <li>
+            <span className="font-medium text-fg">24 GB or more</span> (A10G, A100, H100 in the cloud): 7–14B fine-tunes and larger teachers, billed only while running.
           </li>
         </ul>
       </Card>

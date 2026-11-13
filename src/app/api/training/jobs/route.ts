@@ -9,7 +9,7 @@ export async function GET(request: Request) {
 
 const Body = z.object({
   datasetId: z.string().min(1),
-  target: z.enum(["mock", "openai", "together", "eluk2", "cloud"]),
+  target: z.enum(["mock", "openai", "together", "home", "cloud"]),
   baseModelId: z.string(),
   method: z.enum(["sft", "dpo", "distill-output", "distill-logits"]),
   epochs: z.number().int().min(1).max(20),

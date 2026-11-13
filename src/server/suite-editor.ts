@@ -69,7 +69,8 @@ export function saveSuite(text: string, file?: string): { file: string; id: stri
   // No other file may use the same suite ID.
   for (const f of listSuiteFiles()) if (f.id === suite.id && (!file || f.file !== file.replace(/\\/g, "/"))) throw new EditorError(`The suite ID "${suite.id}" is already used by ${f.file}. Pick another.`);
   const abs = target ?? path.join(SUITES_DIR, `${suite.id}.yaml`);
-  if (!target && fs.existsSync(abs)) throw new EditorError(`${suite.id}.yaml already exists.`);
+  // Always inside the suites folder (checked above), which next.config ships explicitly.
+  if (!target && fs.existsSync(/*turbopackIgnore: true*/ abs)) throw new EditorError(`${suite.id}.yaml already exists.`);
   fs.writeFileSync(abs, text.replace(/\r\n?/g, "\n").replace(/\s*$/, "\n"));
   return { file: path.relative(SUITES_DIR, abs).replace(/\\/g, "/"), id: suite.id };
 }

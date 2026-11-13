@@ -34,17 +34,27 @@ export function RatingsPanel({ suiteIds, demo }: { suiteIds: string[]; demo: boo
   const [voter, setVoter] = useState<Voter>("human");
   const [data, setData] = useState<Ratings | null>(null);
   const [reload, setReload] = useState(0);
+  const [fellBack, setFellBack] = useState(false);
 
   useEffect(() => {
     let alive = true;
     fetch(`/api/arena/ratings?voter=${voter}&suites=${encodeURIComponent(suiteIds.join(","))}`)
       .then((r) => r.json())
-      .then((d: Ratings) => alive && setData(d))
+      .then((d: Ratings) => {
+        if (!alive) return;
+        // No votes of your own yet: show the judges' ratings instead of an empty table (once).
+        if (voter === "human" && d.votes === 0 && !fellBack) {
+          setFellBack(true);
+          setVoter("judges");
+          return;
+        }
+        setData(d);
+      })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [voter, suiteIds, reload]);
+  }, [voter, suiteIds, reload, fellBack]);
 
   const rows = data?.rows ?? [];
   const lo = Math.min(...rows.map((r) => r.lo), 900);

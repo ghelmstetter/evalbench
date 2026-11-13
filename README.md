@@ -1,12 +1,37 @@
 # Evalbench
 
-A personal LLM eval harness. Compare models from the major labs and many open-weight models on test suites you write: coding, cover letters, creative writing, image generation, or anything else.
+**Test language and image models on your own work, not on someone else's benchmark.**
 
-Runs locally with your own API keys. A read-only demo build with canned results can be hosted on Vercel.
+Evalbench is a self-hosted eval harness. Write test suites for the things you care about (coding tasks, cover letters, stories, images), run the major labs' models and open-weight ones on them side by side, and see who does best, how much it costs, and how consistent they are. It runs on your machine with your own API keys.
+
+![Results: leaderboard and charts](docs/screenshots/results.png)
+
+## What it does
+
+- **Runs models on your suites** from OpenAI, Anthropic, Google, xAI, Mistral, DeepSeek, OpenRouter, Groq, Together, Fireworks, and local models through Ollama or LM Studio. Models are discovered automatically, with prices.
+- **Grades answers** with hidden code tests in a Docker sandbox, a panel of LLM judges with rubrics (judges from the same lab as the answer are left out), checks for text and length, an AI-tell detector ("delve", "it's not just X, it's Y", em-dash habits) and a repeated-phrase check. For images: a vision judge, text-in-image checks and size checks.
+- **Keeps spending in check**: an estimate before every run, hard caps per run, per model, per day and per month, an answer cache so repeats are free, and runs that stop cleanly at a limit and resume later.
+- **Shows the results**: a leaderboard, cost-vs-quality frontier, radar, consistency box plots, trends over time, and every answer side by side with each grader's reasoning.
+- **Blind arena**: pick the better of two anonymous answers; votes become Bradley–Terry ratings with confidence ranges. Your judge panel can vote too.
+- **Fine-tuning experiments**: collect examples, distill answers from a strong teacher model, and test whether a fine-tune beats a well-prompted base model. Train on OpenAI, Together, your own GPU or a cloud GPU.
+- **Edit suites in the browser** with form and YAML modes, live validation, and a one-case test before you save.
+
+| | |
+|---|---|
+| ![Every answer side by side](docs/screenshots/side-by-side.png) | ![Image gallery with judges](docs/screenshots/gallery.png) |
+| **Side by side**: every model's answer to a case, with AI tells highlighted and judge reasoning. | **Images**: a gallery by prompt and model, with a compare slider. |
+| ![Arena ratings](docs/screenshots/arena.png) | ![Suite editor](docs/screenshots/suite-editor.png) |
+| **Arena**: blind votes become ratings with error ranges. | **Suite editor**: form and YAML modes, checked as you type. |
+
+There's a [read-only demo](#the-demo) with canned results.
 
 ## Quick start
 
+Needs Node.js 20 or later. Docker is optional (for code tests).
+
 ```bash
+git clone <this repository>
+cd evalbench
 npm install
 cp .env.example .env.local   # then paste in the keys you have
 npm run dev
@@ -14,7 +39,7 @@ npm run dev
 
 Open http://localhost:3000, go to **Models** and press **Refresh all**. OpenRouter's public catalog loads even with no keys, and every provider you have a key for adds its own model list.
 
-To try a run without spending anything, go to **New run**, pick the **Smoke test** suite and the free **Mock** models, and start it.
+To try a run without spending anything, go to **New run**, pick the **Smoke test** suite and the free **Mock** models, and start it. The mock models (an oracle, an echo, a flaky one, an expensive one, two image models) exist to test suites, graders, budgets and the arena without keys.
 
 On Windows PowerShell, use `npm.cmd` if script execution is disabled.
 
@@ -53,7 +78,7 @@ The **Arena** shows two models' answers to the same prompt with their names hidd
 3. **Train** on one of these targets. Each shows a cost estimate and stops at your cap and time limit.
    - OpenAI's fine-tuning API.
    - Together AI, for LoRA on open-weight models.
-   - Your own GPU (eluk2) running the [training worker](worker/README.md).
+   - Your own GPU machine running the [training worker](worker/README.md).
    - A cloud GPU (Modal or RunPod) running the same worker.
    - A free mock trainer, for trying the flow.
 4. **Compare**: the trained model joins the catalog with its lineage (base model, dataset, job). Run the experiment on it and the dataset page tells you whether fine-tuning beat simply prompting the base model better.
@@ -113,7 +138,7 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 - Keys live only in `.env.local`, which is git-ignored. They're read by the server and never sent to the browser.
 - Results live in a SQLite database outside the project folder: `%APPDATA%\evalbench\harness.db` on Windows, `~/Library/Application Support/evalbench/` on macOS, `~/.local/share/evalbench/` on Linux. Set `HARNESS_DB_FILE` to move it.
 
-## Status
+## What's built
 
 | # | Milestone | State |
 |---|---|---|
@@ -125,8 +150,32 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Done |
 | 7 | Arena: blind A/B voting with Elo | Done |
 | 8 | Suite editor | Done |
-| 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | Done |
-| 10 | Vercel demo and open-source release | Next |
+| 9 | Fine-tuning and distillation, with your own and cloud GPU compute | Done |
+| 10 | Vercel demo and open-source release | Done |
+
+## The demo
+
+The demo is a build with `NEXT_PUBLIC_DEMO_MODE=true`: read-only, no keys, serving a snapshot of results from `demo/`.
+
+To publish your own:
+
+1. Run some suites locally, then build the snapshot:
+
+   ```bash
+   npm run export-demo                    # every finished run
+   npm run export-demo -- --runs r1,r2    # or just some
+   ```
+
+   It writes `demo/harness.db` and `demo/images/`. It refuses to include a run whose prompts contain text from your private `.local` files (like your own résumé), and it leaves fine-tuning datasets out unless you pass `--with-datasets`. API keys are never stored in the database.
+
+2. Commit `demo/` and push.
+3. In Vercel, import the repository and set the environment variables `NEXT_PUBLIC_DEMO_MODE=true` and, for the banner's link, `NEXT_PUBLIC_REPO_URL=https://github.com/<you>/<repo>`. The default build settings work.
+
+The snapshot in this repository was made with the mock models, so it shows how Evalbench works rather than how real models compare.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a PR, run `npm run lint`, `npm run typecheck` and `npm run build`; CI runs the same checks. New graders go in `src/server/graders.ts` (document them in `suites/README.md`), new providers in `src/lib/providers.ts` and `src/server/call-model.ts`. Please keep pages working with the mock models, so changes can be tried without keys.
 
 ## Stack
 
@@ -136,4 +185,4 @@ After changing `src/db/schema.ts`, run `npx drizzle-kit generate` to add a migra
 
 ## License
 
-MIT
+[MIT](LICENSE)

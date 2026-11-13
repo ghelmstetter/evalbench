@@ -21,7 +21,7 @@ interface DatasetRow {
 const STEPS = [
   { icon: Database, title: "1. Collect examples", text: "Prompts and the answers you'd want: paste them, take them from a suite, or have a strong teacher model write them (distillation)." },
   { icon: Beaker, title: "2. Test the cheap options", text: "About one example in five is held out. Run the experiment suite to see how far a style guide or a few examples in the prompt get you." },
-  { icon: GraduationCap, title: "3. Fine-tune", text: "Train on OpenAI, Together, your eluk2 GPU or a cloud GPU, with a cost estimate, a cap and a time limit." },
+  { icon: GraduationCap, title: "3. Fine-tune", text: "Train on OpenAI, Together, your own GPU or a cloud GPU, with a cost estimate, a cap and a time limit." },
   { icon: FlaskConical, title: "4. Compare", text: "The fine-tuned model is just another model: run the same experiment and see whether it beats the prompting." },
 ];
 
