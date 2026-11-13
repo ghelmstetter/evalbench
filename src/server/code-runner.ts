@@ -136,6 +136,8 @@ export function extractCode(answer: string, language: string): string {
 }
 
 const PY_RUNNER = `import json, sys, traceback, importlib
+# python -I keeps the script's folder off the import path, so add it back.
+sys.path.insert(0, "/work")
 results = []
 try:
     import solution
@@ -153,6 +155,10 @@ for n in names:
         print("${MARK}" + json.dumps({"name": n, "ok": True}))
     except Exception as e:
         msg = "".join(traceback.format_exception_only(type(e), e)).strip()
+        # A bare assert says nothing, so show the line that failed.
+        frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith("tests.py")]
+        if frames and frames[-1].line:
+            msg = msg + " at: " + frames[-1].line.strip()
         print("${MARK}" + json.dumps({"name": n, "ok": False, "message": msg[-600:]}))
     sys.stdout.flush()
 `;
@@ -219,7 +225,7 @@ export async function runCodeTests(opts: { answer: string; language: string; tes
     try {
       const files = language === "python" ? pythonFiles(code, opts.tests) : javascriptFiles(code, opts.tests);
       for (const [f, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), body);
-      const cmd = language === "python" ? ["python", "-I", "-B", "run.py"] : ["node", "run.cjs"];
+      const cmd = language === "python" ? ["python", "-I", "-B", "-u", "run.py"] : ["node", "run.cjs"];
       const started = performance.now();
       const r = await run(
         docker.bin!,
@@ -232,7 +238,7 @@ export async function runCodeTests(opts: { answer: string; language: string; tes
           "--read-only", "--tmpfs", "/tmp:rw,size=64m",
           "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
           "--user", "65534:65534",
-          "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "PYTHONPATH=/work",
+          "-e", "PYTHONDONTWRITEBYTECODE=1",
           "-v", `${dir}:/work:ro`, "-w", "/work",
           image, ...cmd,
         ],
@@ -253,7 +259,12 @@ export async function runCodeTests(opts: { answer: string; language: string; tes
           }
         })
         .filter((t): t is { name: string; ok: boolean; message?: string } => !!t);
-      const total = Math.max(countLine ? Number(countLine.slice(MARK.length + 6)) || 0 : 0, tests.length);
+      let total = Math.max(countLine ? Number(countLine.slice(MARK.length + 6)) || 0 : 0, tests.length);
+      // A timeout counts as a failed test, so a hang can't look like "0 of 0".
+      if (r.timedOut) {
+        tests.push({ name: "(time limit)", ok: false, message: `Stopped after ${opts.timeoutSec}s; ${Math.max(0, total - tests.length)} test(s) didn't finish.` });
+        total = Math.max(total, tests.length);
+      }
       const otherOut = r.stdout.split(/\r?\n/).filter((l) => l && !l.startsWith(MARK)).join("\n");
       return {
         passed: tests.filter((t) => t.ok).length,

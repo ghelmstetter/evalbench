@@ -47,6 +47,16 @@ Runs started from the command line show up live in the app too.
 
 Suites are YAML files in [`suites/`](suites/README.md). See that folder's README for the format and the graders available.
 
+## Code sandbox
+
+Code-test graders run each answer in a Docker container with no network, read-only files, 512 MB of memory, one CPU and a time limit. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it; Settings shows a "Code sandbox" card that turns green when it's ready. The first code test downloads `python:3.12-alpine` and `node:22-alpine`. Without Docker, code tests are skipped and left out of scores.
+
+On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't start:
+
+- **"WSL update required"**: in an administrator PowerShell, run `wsl --install --no-distribution`, then restart.
+- **"A reboot is required to complete the WSL installation" after you restarted**: Windows may have deferred the change. Restart with `shutdown /r /t 0` from an administrator prompt.
+- **"Windows hypervisor is not running"**: run `bcdedit /set hypervisorlaunchtype auto` as administrator, then restart. Virtualization must also be on in the BIOS.
+
 ## How keys and data are handled
 
 - Keys live only in `.env.local`, which is git-ignored. They're read by the server and never sent to the browser.
@@ -58,8 +68,8 @@ Suites are YAML files in [`suites/`](suites/README.md). See that folder's README
 |---|---|---|
 | 1 | Skeleton: app shell, database, providers, automatic model discovery | Done |
 | 2 | Run engine: suite files, run grid, caching, cost and latency tracking, spending limits, command line | Done |
-| 3 | Graders: AI-tell detector, LLM judge panel, code sandbox (needs Docker Desktop) | Next |
-| 4 | Starter suites: coding, cover letters, creative writing, image generation | |
+| 3 | Graders: AI-tell detector, LLM judge panel, code sandbox (needs Docker Desktop) | Done |
+| 4 | Starter suites: coding, cover letters, creative writing, image generation | Next |
 | 5 | Results: leaderboard, comparisons, output viewer | |
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | |
 | 7 | Arena: blind A/B voting with Elo | |
