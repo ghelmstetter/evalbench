@@ -1,6 +1,6 @@
 # Writing a suite
 
-A suite is one YAML file in this folder. Evalbench loads every `.yaml` file here except those under `fixtures/`.
+A suite is one YAML file in this folder. Evalbench loads every `.yaml` file here except those under `fixtures/` and `.trash/`. You can also create and edit suites on the app's **Suites** page, which checks them as you type and lets you test a case before saving.
 
 ```yaml
 id: my-suite                # letters, digits, dash, underscore

@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Personal suite files (your résumé, private postings). name.local.ext overrides name.ext.
 suites/**/*.local.*
+
+# Suites deleted in the editor (recoverable from here)
+suites/.trash/

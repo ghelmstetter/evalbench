@@ -73,6 +73,13 @@ Runs started from the command line show up live in the app too.
 
 Suites are YAML files in [`suites/`](suites/README.md). See that folder's README for the format and the graders available.
 
+The **Suites** page edits them in the browser:
+
+- **Form mode** covers every suite, case and grader option, including judge rubrics and code tests. **YAML mode** is a full editor with highlighting; lines with problems are marked.
+- Every change is checked as you type, the way the loader will read it, with line numbers.
+- **Test a case** before saving: pick up to six models and see each answer, its score and every grader's verdict. Tests use the answer cache (running the same case again is free) and respect your spending limits.
+- New suites start from a template (coding, writing, creative, image or blank), or duplicate an existing one. Deleting moves the file to `suites/.trash`, so nothing is lost.
+
 Evalbench ships with starter suites for coding (30 Python and TypeScript tasks), cover letters, creative writing, image generation and image understanding. The cover-letter suite uses a sample résumé; save your own as `suites/fixtures/cover-letters/resume.local.md` and it's used instead, without ever being committed.
 
 ## Code sandbox
@@ -101,8 +108,8 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 5 | Results: leaderboard, comparisons, output viewer | Done |
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Done |
 | 7 | Arena: blind A/B voting with Elo | Done |
-| 8 | Suite editor | Next |
-| 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | |
+| 8 | Suite editor | Done |
+| 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | Next |
 | 10 | Vercel demo and open-source release | |
 
 ## Stack

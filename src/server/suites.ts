@@ -75,7 +75,48 @@ export function renderTemplate(tpl: string, vars: Record<string, string>, missin
 }
 
 function loadFile(file: string): LoadedSuite {
-  const raw = fs.readFileSync(file, "utf8");
+  return buildSuite(fs.readFileSync(file, "utf8"), file);
+}
+
+export interface SuiteIssue {
+  message: string;
+  /** 1-based line in the YAML, when known. */
+  line?: number;
+}
+
+/**
+ * Check suite YAML the way the loader would, and report every problem with
+ * its line. Used by the editor before saving.
+ */
+export function validateSuiteText(text: string, file = path.join(SUITES_DIR, "draft.yaml")): { suite: LoadedSuite | null; issues: SuiteIssue[] } {
+  const lc = new YAML.LineCounter();
+  const doc = YAML.parseDocument(text, { lineCounter: lc, prettyErrors: false });
+  const lineOf = (offset?: number) => (offset == null ? undefined : lc.linePos(offset).line);
+  if (doc.errors.length) return { suite: null, issues: doc.errors.map((e) => ({ message: e.message.split("\n")[0], line: lineOf(e.pos?.[0]) })) };
+  const parsed = SuiteSpec.safeParse(doc.toJS());
+  if (!parsed.success) {
+    return {
+      suite: null,
+      issues: parsed.error.issues.map((i) => {
+        // Walk back up the path until a node with a position turns up.
+        let line: number | undefined;
+        for (let n = i.path.length; n >= 0 && line == null; n--) {
+          const node = doc.getIn(i.path.slice(0, n) as (string | number)[], true) as { range?: [number, number, number] } | undefined;
+          line = lineOf(node?.range?.[0]);
+        }
+        return { message: `${i.path.join(".") || "(top level)"}: ${i.message}`, line };
+      }),
+    };
+  }
+  try {
+    return { suite: buildSuite(text, file), issues: [] };
+  } catch (err) {
+    return { suite: null, issues: [{ message: err instanceof Error ? err.message : String(err) }] };
+  }
+}
+
+/** A suite from YAML text: parsed, checked, fixtures loaded and every case rendered. */
+export function buildSuite(raw: string, file: string): LoadedSuite {
   const parsed = SuiteSpec.safeParse(YAML.parse(raw));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -83,6 +124,13 @@ function loadFile(file: string): LoadedSuite {
   }
   const s = parsed.data;
   const warnings: string[] = [];
+
+  // Judge rubrics need a name on every criterion, or verdicts can't be matched up.
+  for (const [where, list] of [["suite", s.graders] as const, ...s.cases.map((c) => [`case "${c.id}"`, c.graders] as const)])
+    for (const g of list)
+      if (g.type === "judge" && Array.isArray(g.rubric))
+        for (const c of g.rubric as unknown[])
+          if (c && typeof c === "object" && !String((c as { name?: unknown }).name ?? "").trim()) throw new Error(`${where}: a judge criterion has no name`);
 
   const fixtureVars: Record<string, string> = {};
   for (const [name, rel] of Object.entries(s.fixtures)) {
@@ -157,7 +205,7 @@ export function loadSuites(): { suites: LoadedSuite[]; errors: SuiteLoadError[] 
   if (!fs.existsSync(SUITES_DIR)) return { suites, errors };
   const files = fs
     .readdirSync(SUITES_DIR, { recursive: true, encoding: "utf8" })
-    .filter((f) => /\.ya?ml$/i.test(f) && !f.replace(/\\/g, "/").startsWith("fixtures/"))
+    .filter((f) => /\.ya?ml$/i.test(f) && !/^(fixtures|\.trash)\//.test(f.replace(/\\/g, "/")))
     .sort();
   const ids = new Map<string, string>();
   for (const rel of files) {
