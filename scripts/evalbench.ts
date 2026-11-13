@@ -135,7 +135,7 @@ async function main() {
     }
 
     default:
-      console.log(`Evalbench command line
+      console.log(`EvalBench command line
 
   suites                          List suites
   models [search]                 List models you can run

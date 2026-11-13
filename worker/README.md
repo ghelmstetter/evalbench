@@ -1,6 +1,6 @@
-# Evalbench training worker
+# EvalBench training worker
 
-A small server that runs fine-tuning and distillation jobs on a GPU. Evalbench sends it jobs, polls their progress and cancels them; the worker trains one job at a time and enforces each job's time limit itself.
+A small server that runs fine-tuning and distillation jobs on a GPU. EvalBench sends it jobs, polls their progress and cancels them; the worker trains one job at a time and enforces each job's time limit itself.
 
 The same code runs on **a GPU machine at home** and on a **cloud GPU** (Modal, or any machine with Docker and an NVIDIA GPU).
 
@@ -13,14 +13,14 @@ The same code runs on **a GPU machine at home** and on a **cloud GPU** (Modal, o
 
 ## Try it without a GPU
 
-The dry-run trainer pretends to train for 15 seconds. It checks that Evalbench and the worker can talk.
+The dry-run trainer pretends to train for 15 seconds. It checks that EvalBench and the worker can talk.
 
 ```bash
 pip install -r requirements.txt
 TRAINER=dry-run WORKER_TOKEN=pick-a-secret uvicorn server:app --port 8800
 ```
 
-In Evalbench's `.env.local`:
+In EvalBench's `.env.local`:
 
 ```bash
 EVALBENCH_WORKER_URL=http://localhost:8800
@@ -38,9 +38,9 @@ EVALBENCH_WORKER_TOKEN=pick-a-secret
    docker run -d --name evalbench-worker --gpus all -p 8800:8800 -e WORKER_TOKEN=pick-a-secret -v evalbench-runs:/runs --restart unless-stopped evalbench-worker
    ```
 
-4. Where Evalbench runs, set `EVALBENCH_WORKER_URL=http://<gpu-machine>:8800` (its name or IP), `EVALBENCH_WORKER_TOKEN`, and optionally `EVALBENCH_WORKER_NAME` in `.env.local`, then restart Evalbench. The Compute page shows the GPU when it connects. Allow port 8800 through that machine's firewall for your home network only. Away from home, use Tailscale rather than opening the port to the internet.
+4. Where EvalBench runs, set `EVALBENCH_WORKER_URL=http://<gpu-machine>:8800` (its name or IP), `EVALBENCH_WORKER_TOKEN`, and optionally `EVALBENCH_WORKER_NAME` in `.env.local`, then restart EvalBench. The Compute page shows the GPU when it connects. Allow port 8800 through that machine's firewall for your home network only. Away from home, use Tailscale rather than opening the port to the internet.
 
-To test fine-tuned models in Evalbench, also run Ollama on the GPU machine, add `-e OLLAMA_EXPORT=1` (and give the container access to the `ollama` command), and point Evalbench's `OLLAMA_BASE_URL` at that machine. Finished models then appear as Ollama models with their lineage.
+To test fine-tuned models in EvalBench, also run Ollama on the GPU machine, add `-e OLLAMA_EXPORT=1` (and give the container access to the `ollama` command), and point EvalBench's `OLLAMA_BASE_URL` at that machine. Finished models then appear as Ollama models with their lineage.
 
 ## Cloud GPU (24 GB or more)
 
@@ -60,15 +60,15 @@ EVALBENCH_CLOUD_WORKER_TOKEN=pick-a-long-secret
 EVALBENCH_CLOUD_GPU_HOURLY=1.10   # what your GPU costs per hour
 ```
 
-The GPU defaults to an A10G (24 GB); set `EVALBENCH_MODAL_GPU` before deploying for a bigger one. The container stays up while Evalbench polls a running job and shuts down about five minutes after the last request.
+The GPU defaults to an A10G (24 GB); set `EVALBENCH_MODAL_GPU` before deploying for a bigger one. The container stays up while EvalBench polls a running job and shuts down about five minutes after the last request.
 
 **RunPod or any GPU machine**: run the Docker image as for a home machine and use its address as `EVALBENCH_CLOUD_WORKER_URL`. Remember to stop the pod when you're done: unlike Modal, it bills while idle.
 
 ### Spending safety
 
-- Evalbench estimates cost before a job starts and won't start one above your cap or your daily and monthly limits.
+- EvalBench estimates cost before a job starts and won't start one above your cap or your daily and monthly limits.
 - For hourly targets it records spend as the job runs and cancels the job at the cap or the time limit.
-- The worker also kills a job that passes its time limit, in case Evalbench is closed.
+- The worker also kills a job that passes its time limit, in case EvalBench is closed.
 
 ## API
 

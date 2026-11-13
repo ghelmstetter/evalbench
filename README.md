@@ -1,8 +1,8 @@
-# Evalbench
+# EvalBench
 
 **Test language and image models on your own work, not on someone else's benchmark.**
 
-Evalbench is a self-hosted eval harness. Write test suites for the things you care about (coding tasks, cover letters, stories, images), run the major labs' models and open-weight ones on them side by side, and see who does best, how much it costs, and how consistent they are. It runs on your machine with your own API keys.
+EvalBench is a self-hosted eval harness. Write test suites for the things you care about (coding tasks, cover letters, stories, images), run the major labs' models and open-weight ones on them side by side, and see who does best, how much it costs, and how consistent they are. It runs on your machine with your own API keys.
 
 ![Results: leaderboard and charts](docs/screenshots/results.png)
 
@@ -74,7 +74,7 @@ The **Arena** shows two models' answers to the same prompt with their names hidd
 **Fine-tune & distill** answers one question: does a fine-tuned model beat a well-prompted one on your own examples?
 
 1. **Collect examples** in a dataset: prompts with the answers you'd want. Paste JSONL or CSV, take reference answers from a suite, write them one by one, or have a strong teacher model write them (output distillation), with a cost estimate first. About one in five is held out for testing.
-2. **Run the experiment**: Evalbench writes a suite from the held-out examples with three versions of each (plain, with your style guide, and with three training examples in the prompt) and a judge that scores answers against your ideal ones.
+2. **Run the experiment**: EvalBench writes a suite from the held-out examples with three versions of each (plain, with your style guide, and with three training examples in the prompt) and a judge that scores answers against your ideal ones.
 3. **Train** on one of these targets. Each shows a cost estimate and stops at your cap and time limit.
    - OpenAI's fine-tuning API.
    - Together AI, for LoRA on open-weight models.
@@ -88,7 +88,7 @@ The worker also does preference tuning (DPO) and logit distillation (a student l
 ## Spending controls
 
 - **Estimates before you start:** the likely cost (from past answer lengths, or the suite's typical length) and the worst case (every answer hitting its length limit), per model and per suite.
-- **Hard caps:** before each call, Evalbench sets aside the most that call could cost and won't start it if that could break a limit. Limits are per run, per model, per day and per month (set them in **Settings**).
+- **Hard caps:** before each call, EvalBench sets aside the most that call could cost and won't start it if that could break a limit. Limits are per run, per model, per day and per month (set them in **Settings**).
 - **Approval threshold:** runs likely to cost more than this need a second confirmation.
 - **Caching:** an identical request (same model, prompt, settings and repeat number) is answered from the cache for free.
 - **Resume:** a run that stops at a limit keeps its results. Raise the cap and resume to finish it. Resuming also retries tasks that failed.
@@ -121,7 +121,7 @@ The **Suites** page edits them in the browser:
 - **Test a case** before saving: pick up to six models and see each answer, its score and every grader's verdict. Tests use the answer cache (running the same case again is free) and respect your spending limits.
 - New suites start from a template (coding, writing, creative, image or blank), or duplicate an existing one. Deleting moves the file to `suites/.trash`, so nothing is lost.
 
-Evalbench ships with starter suites for coding (30 Python and TypeScript tasks), cover letters, creative writing, image generation and image understanding. The cover-letter suite uses a sample résumé; save your own as `suites/fixtures/cover-letters/resume.local.md` and it's used instead, without ever being committed.
+EvalBench ships with starter suites for coding (30 Python and TypeScript tasks), cover letters, creative writing, image generation and image understanding. The cover-letter suite uses a sample résumé; save your own as `suites/fixtures/cover-letters/resume.local.md` and it's used instead, without ever being committed.
 
 ## Code sandbox
 
@@ -171,7 +171,7 @@ To publish your own:
 2. Commit `demo/` and push.
 3. In Vercel, import the repository and set the environment variables `NEXT_PUBLIC_DEMO_MODE=true` and, for the banner's link, `NEXT_PUBLIC_REPO_URL=https://github.com/<you>/<repo>`. The default build settings work.
 
-The snapshot in this repository was made with the mock models, so it shows how Evalbench works rather than how real models compare.
+The snapshot in this repository was made with the mock models, so it shows how EvalBench works rather than how real models compare.
 
 ## Contributing
 

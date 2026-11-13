@@ -17,12 +17,12 @@ interface Target {
 }
 
 const SETUP: Record<string, string[]> = {
-  openai: ["Add OPENAI_API_KEY to .env.local and restart Evalbench."],
-  together: ["Add TOGETHER_API_KEY to .env.local and restart Evalbench."],
+  openai: ["Add OPENAI_API_KEY to .env.local and restart EvalBench."],
+  together: ["Add TOGETHER_API_KEY to .env.local and restart EvalBench."],
   home: [
     "On the GPU machine, install the NVIDIA driver and Docker with GPU support (on Windows, Docker Desktop with WSL 2). See worker/README.md.",
     "Run the worker: docker run --gpus all -p 8800:8800 -e WORKER_TOKEN=… -v evalbench-runs:/runs evalbench-worker",
-    "Where Evalbench runs, set EVALBENCH_WORKER_URL=http://<that machine>:8800 and EVALBENCH_WORKER_TOKEN in .env.local.",
+    "Where EvalBench runs, set EVALBENCH_WORKER_URL=http://<that machine>:8800 and EVALBENCH_WORKER_TOKEN in .env.local.",
   ],
   cloud: ["Deploy the worker to Modal with worker/modal_app.py (or run the Docker image on RunPod).", "Set EVALBENCH_CLOUD_WORKER_URL, EVALBENCH_CLOUD_WORKER_TOKEN and EVALBENCH_CLOUD_GPU_HOURLY in .env.local."],
 };
@@ -81,7 +81,7 @@ export function ComputeView({ targets, jobs, datasetNames, demo }: { targets: Ta
         <p className="mt-0.5 text-xs text-faint">QLoRA fine-tuning in 4-bit. Longer examples need more memory.</p>
         <ul className="mt-2 space-y-1.5 text-muted">
           <li>
-            <span className="font-medium text-fg">Under 6 GB</span>: too small for training. Fine for running Evalbench, API calls and the code sandbox.
+            <span className="font-medium text-fg">Under 6 GB</span>: too small for training. Fine for running EvalBench, API calls and the code sandbox.
           </li>
           <li>
             <span className="font-medium text-fg">8 GB</span> (an RTX 2070 or 3060 Ti, say): 1–3B models comfortably, 7–8B with short examples, and logit distillation from a 7B teacher to a 1.5B student, since the teacher runs first and is unloaded.

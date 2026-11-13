@@ -253,7 +253,7 @@ const togetherTarget: Target = {
   },
 };
 
-/* --- The Evalbench worker: a GPU machine on your network, or a cloud GPU --- */
+/* --- The EvalBench worker: a GPU machine on your network, or a cloud GPU --- */
 
 function workerTarget(id: "home" | "cloud"): Target {
   const urlEnv = id === "home" ? "EVALBENCH_WORKER_URL" : "EVALBENCH_CLOUD_WORKER_URL";

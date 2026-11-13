@@ -1,14 +1,14 @@
 """
-Evalbench training worker.
+EvalBench training worker.
 
 A small HTTP server that runs fine-tuning and distillation jobs, one at a
 time, on whatever GPU it's running on: a PC at home, or a rented cloud GPU.
-Evalbench submits jobs, polls their status and cancels them; this server
+EvalBench submits jobs, polls their status and cancels them; this server
 never decides anything about money, but it does enforce each job's time
 limit itself, as a second line of defense.
 
 Run:  uvicorn server:app --host 0.0.0.0 --port 8800
-Env:  WORKER_TOKEN   shared secret; Evalbench sends it as a Bearer token
+Env:  WORKER_TOKEN   shared secret; EvalBench sends it as a Bearer token
       WORK_DIR       where jobs, adapters and logs go (default ~/.evalbench-worker/runs)
       TRAINER        "unsloth" (default) or "dry-run" to test without a GPU
       OLLAMA_EXPORT  "1" to export finished models to Ollama (needs ollama)
@@ -30,7 +30,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 HERE = Path(__file__).resolve().parent
-# Outside the repo by default, and no .pyc files: when the worker runs inside the Evalbench
+# Outside the repo by default, and no .pyc files: when the worker runs inside the EvalBench
 # folder (for a dry run), files written there make Next's dev server reload pages in a loop.
 WORK_DIR = Path(os.environ.get("WORK_DIR", Path.home() / ".evalbench-worker" / "runs")).resolve()
 sys.dont_write_bytecode = True
@@ -39,7 +39,7 @@ TOKEN = os.environ.get("WORKER_TOKEN", "")
 TRAINER = os.environ.get("TRAINER", "unsloth")
 WORK_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="Evalbench worker")
+app = FastAPI(title="EvalBench worker")
 
 
 def auth(authorization: str = Header(default="")) -> None:
@@ -183,5 +183,5 @@ def status(job_id: str, _: None = Depends(auth)) -> dict:
 @app.post("/jobs/{job_id}/cancel")
 def cancel(job_id: str, _: None = Depends(auth)) -> dict:
     with lock:
-        stop(job_id, "Cancelled from Evalbench")
+        stop(job_id, "Cancelled from EvalBench")
     return {"ok": True}

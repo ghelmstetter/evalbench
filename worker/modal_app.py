@@ -5,11 +5,11 @@ The worker on a Modal cloud GPU, billed by the second while it runs.
   modal secret create evalbench-worker WORKER_TOKEN=<a long random string>
   modal deploy modal_app.py
 
-Modal prints a URL. Put it in Evalbench's .env.local as
+Modal prints a URL. Put it in EvalBench's .env.local as
 EVALBENCH_CLOUD_WORKER_URL, with EVALBENCH_CLOUD_WORKER_TOKEN set to the same
 token, and EVALBENCH_CLOUD_GPU_HOURLY to the GPU's hourly price.
 
-The container stays up while Evalbench polls a running job and shuts down
+The container stays up while EvalBench polls a running job and shuts down
 about five minutes after the last request, so an idle worker costs nothing.
 Change GPU below for bigger models ("A100-40GB", "H100").
 """

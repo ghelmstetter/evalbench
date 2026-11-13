@@ -1,7 +1,7 @@
 """
 A pretend trainer: no GPU, no ML libraries. It reads the job, "trains" for
 about 15 seconds while reporting progress, and writes a placeholder
-adapter. Use it (TRAINER=dry-run) to check that Evalbench and the worker
+adapter. Use it (TRAINER=dry-run) to check that EvalBench and the worker
 talk to each other before installing the real stack.
 """
 

@@ -1,4 +1,4 @@
-# Evalbench training worker with Unsloth. Needs an NVIDIA GPU and the
+# EvalBench training worker with Unsloth. Needs an NVIDIA GPU and the
 # NVIDIA container toolkit (Docker Desktop on Windows with WSL 2 has it).
 FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-devel
 

@@ -62,7 +62,7 @@ export function Sidebar({ demo }: { demo: boolean }) {
       <Link href="/" className="flex items-center gap-2.5 px-3.5 pt-5 pb-6 md:px-5">
         <Logo />
         <div className="hidden leading-tight md:block">
-          <div className="text-[15px] font-semibold tracking-tight">Evalbench</div>
+          <div className="text-[15px] font-semibold tracking-tight">EvalBench</div>
           <div className="text-[11px] text-faint">{demo ? "Demo · canned results" : "Local · your keys"}</div>
         </div>
       </Link>

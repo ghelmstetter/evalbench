@@ -55,7 +55,7 @@ export function BudgetForm({ initial, spent, demo }: { initial: Budgets; spent: 
         <div>
           <h2 className="font-semibold">Spending limits</h2>
           <p className="mt-1 max-w-xl text-xs text-muted">
-            Before each call, Evalbench sets aside the most it could cost (its full output limit) and won&apos;t start it if that could break a limit. Cached answers are free.
+            Before each call, EvalBench sets aside the most it could cost (its full output limit) and won&apos;t start it if that could break a limit. Cached answers are free.
           </p>
         </div>
         <div className="flex gap-5 text-right text-xs">
