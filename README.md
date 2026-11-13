@@ -35,6 +35,15 @@ Charts (Apache ECharts, colors validated for color-blind readers on the dark sur
 - **How consistent each model is**: a box plot of case scores, with every case as a dot.
 - On each suite page: **score over time** across runs, and cost vs. quality for that suite alone.
 
+## Arena
+
+The **Arena** shows two models' answers to the same prompt with their names hidden. Pick the better one (or a tie, or "both bad") with a click or the arrow keys, and the names appear. It suits creative writing, cover letters and images, where an automatic score only goes so far.
+
+- Matchups go to the case and model pair with the fewest votes, so coverage stays even. Sides are random, and the page never receives the model names before you vote.
+- Votes become ratings with the Bradley–Terry model, on an Elo-like scale (1000 is average). Each rating has a 95% range from resampling the votes; overlapping ranges mean the order isn't settled yet.
+- A head-to-head grid shows how often each model beat each other one.
+- **Let the judges vote**: your judge panel votes too, with a cost estimate and a cap before anything is spent. Each judge sees every pair in both orders, and if its pick flips with the order the vote is a tie, which cancels position bias. Judges sit out matchups involving their own lab, and their ratings are kept separate from yours.
+
 ## Spending controls
 
 - **Estimates before you start:** the likely cost (from past answer lengths, or the suite's typical length) and the worst case (every answer hitting its length limit), per model and per suite.
@@ -91,8 +100,8 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 4 | Starter suites: coding, cover letters, creative writing, image generation and understanding | Done |
 | 5 | Results: leaderboard, comparisons, output viewer | Done |
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Done |
-| 7 | Arena: blind A/B voting with Elo | Next |
-| 8 | Suite editor | |
+| 7 | Arena: blind A/B voting with Elo | Done |
+| 8 | Suite editor | Next |
 | 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | |
 | 10 | Vercel demo and open-source release | |
 

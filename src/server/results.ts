@@ -109,7 +109,7 @@ export function varietyOf(texts: string[]): number | null {
 }
 
 /** The latest run per model+suite, and that run's items for the pair. */
-async function latestItems(filter?: { suiteId?: string; modelIds?: string[] }) {
+export async function latestItems(filter?: { suiteId?: string; modelIds?: string[] }) {
   const db = await getDb();
   const runs = await db.select({ id: schema.runs.id, createdAt: schema.runs.createdAt, suites: schema.runs.suites }).from(schema.runs).orderBy(desc(schema.runs.createdAt));
   const runAt = new Map(runs.map((r) => [r.id, r.createdAt.getTime()]));

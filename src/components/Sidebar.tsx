@@ -33,13 +33,13 @@ const NAV: { title?: string; items: NavItem[] }[] = [
       { href: "/run", label: "New run", icon: Play },
       { href: "/runs", label: "Runs", icon: History },
       { href: "/results", label: "Results", icon: BarChart3 },
-      { href: "/arena", label: "Arena", icon: Swords, soon: 7 },
+      { href: "/arena", label: "Arena", icon: Swords },
     ],
   },
   {
     title: "Build",
     items: [
-      { href: "/suites", label: "Suites", icon: ListChecks, soon: 4 },
+      { href: "/suites", label: "Suites", icon: ListChecks, soon: 8 },
       { href: "/models", label: "Models", icon: Boxes },
       { href: "/check", label: "Text check", icon: ScanText },
     ],

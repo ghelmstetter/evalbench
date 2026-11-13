@@ -266,6 +266,35 @@ export const spendLedger = sqliteTable(
   (t) => [index("spend_ledger_at_idx").on(t.at)],
 );
 
+/* ------------------------------------------------------------------ */
+/* Arena                                                               */
+/* ------------------------------------------------------------------ */
+
+export type ArenaOutcome = "a" | "b" | "tie" | "both_bad";
+
+/** One blind side-by-side vote. A is whichever answer was shown on the left. */
+export const arenaVotes = sqliteTable(
+  "arena_votes",
+  {
+    id: text("id").primaryKey(),
+    suiteId: text("suite_id").notNull(),
+    caseId: text("case_id").notNull(),
+    itemA: text("item_a").notNull(),
+    itemB: text("item_b").notNull(),
+    modelA: text("model_a").notNull(),
+    modelB: text("model_b").notNull(),
+    outcome: text("outcome").$type<ArenaOutcome>().notNull(),
+    /** "human", or the judge model's ID. */
+    voter: text("voter").notNull(),
+    /** Seconds the voter spent before deciding (humans only). */
+    seconds: real("seconds"),
+    reason: text("reason"),
+    cost: real("cost").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("arena_votes_models_idx").on(t.modelA, t.modelB), index("arena_votes_suite_idx").on(t.suiteId)],
+);
+
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value", { mode: "json" }).$type<unknown>().notNull(),

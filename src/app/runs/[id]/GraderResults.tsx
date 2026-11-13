@@ -37,12 +37,12 @@ interface Verdict {
 const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
 /** The answer, with AI tells highlighted when asked. Code blocks are left plain. */
-export function AnswerText({ output, tellConfig, tellsOn }: { output: string; tellConfig: TellConfig; tellsOn: boolean }) {
+export function AnswerText({ output, tellConfig, tellsOn, className }: { output: string; tellConfig: TellConfig; tellsOn: boolean; className?: string }) {
   const compiled = useMemo(() => compileRules(tellConfig).compiled, [tellConfig]);
   const report = useMemo<TellReport | null>(() => (tellsOn && output ? detectTells(output, tellConfig, compiled) : null), [output, tellConfig, compiled, tellsOn]);
   const looksLikeCode = /```/.test(output);
   return (
-    <div className="max-h-96 overflow-auto rounded-lg bg-sunken p-3 text-sm">
+    <div className={cn("max-h-96 overflow-auto rounded-lg bg-sunken p-3 text-sm", className)}>
       {!output ? (
         <span className="text-faint">(empty answer)</span>
       ) : report && !looksLikeCode ? (
