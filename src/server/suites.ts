@@ -3,9 +3,40 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import YAML from "yaml";
-import { SuiteSpec, type LoadedSuite, type RenderedCase, type SuiteLoadError, type ChatMessage } from "@/lib/suite-types";
+import { SuiteSpec, type Attachment, type LoadedSuite, type RenderedCase, type SuiteLoadError, type ChatMessage } from "@/lib/suite-types";
+
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 
 export const SUITES_DIR = process.env.EVALBENCH_SUITES_DIR ?? path.join(process.cwd(), "suites");
+
+/** A file inside the suites folder. `name.local.ext` next to `name.ext` wins, so personal files stay out of git. */
+export function suiteFile(rel: string, what: string): string {
+  const p = path.resolve(SUITES_DIR, rel);
+  if (!p.startsWith(path.resolve(SUITES_DIR) + path.sep)) throw new Error(`${what} points outside the suites folder`);
+  const ext = path.extname(p);
+  const local = p.slice(0, p.length - ext.length) + ".local" + ext;
+  if (fs.existsSync(local)) return local;
+  if (!fs.existsSync(p)) throw new Error(`${what} not found: ${rel}`);
+  return p;
+}
+
+const attachmentCache = new Map<string, { mtime: number; att: Attachment }>();
+function loadAttachment(rel: string): Attachment {
+  const p = suiteFile(rel, `attachment "${rel}"`);
+  const mediaType = IMAGE_TYPES[path.extname(p).toLowerCase()];
+  if (!mediaType) throw new Error(`attachment "${rel}" must be a PNG, JPEG, WebP or GIF image`);
+  const mtime = fs.statSync(p).mtimeMs;
+  const hit = attachmentCache.get(p);
+  if (hit && hit.mtime === mtime) return hit.att;
+  const att = { path: path.relative(SUITES_DIR, p).replace(/\\/g, "/"), mediaType, sha: crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex").slice(0, 16) };
+  attachmentCache.set(p, { mtime, att });
+  return att;
+}
+
+/** An attachment's bytes, for sending to a model. */
+export function readAttachment(a: Attachment): Buffer {
+  return fs.readFileSync(suiteFile(a.path, `attachment "${a.path}"`));
+}
 
 /** Fill `{{name}}` placeholders. Unknown names are left in place and reported. */
 export function renderTemplate(tpl: string, vars: Record<string, string>, missing: Set<string>): string {
@@ -28,10 +59,7 @@ function loadFile(file: string): LoadedSuite {
 
   const fixtureVars: Record<string, string> = {};
   for (const [name, rel] of Object.entries(s.fixtures)) {
-    const p = path.resolve(SUITES_DIR, rel);
-    if (!p.startsWith(path.resolve(SUITES_DIR))) throw new Error(`fixture "${name}" points outside the suites folder`);
-    if (!fs.existsSync(p)) throw new Error(`fixture "${name}" not found: ${rel}`);
-    fixtureVars[name] = fs.readFileSync(p, "utf8").trim();
+    fixtureVars[name] = fs.readFileSync(suiteFile(rel, `fixture "${name}"`), "utf8").trim();
   }
 
   const seen = new Set<string>();
@@ -56,23 +84,32 @@ function loadFile(file: string): LoadedSuite {
     });
     if (missing.size) warnings.push(`case "${c.id}": no value for ${[...missing].map((m) => `{{${m}}}`).join(", ")}`);
 
+    const output = c.output ?? s.defaults.output ?? (s.category === "image" ? "image" : "text");
+    const image = output === "image" ? { ...s.defaults.image, ...c.image } : undefined;
+    const attachments = c.attachments.map(loadAttachment);
+    if (output === "image" && c.messages) warnings.push(`case "${c.id}": image cases use only the last message as the prompt`);
+
     return {
       id: c.id,
       title: c.title ?? c.id,
       system: sys ? renderTemplate(sys, vars, missing) : undefined,
       messages,
       expected: c.expected,
+      reference: c.reference,
       tags: c.tags,
       graders,
       maxOutputTokens: c.maxOutputTokens ?? s.defaults.maxOutputTokens,
       temperature: s.defaults.temperature,
       vars,
+      output,
+      image,
+      attachments,
     };
   });
 
   const hash = crypto
     .createHash("sha256")
-    .update(JSON.stringify(cases.map(({ id, system, messages, graders, maxOutputTokens, temperature }) => ({ id, system, messages, graders, maxOutputTokens, temperature }))))
+    .update(JSON.stringify(cases.map(({ id, system, messages, graders, maxOutputTokens, temperature, output, image, attachments }) => ({ id, system, messages, graders, maxOutputTokens, temperature, output, image, a: attachments.map((a) => a.sha) }))))
     .digest("hex")
     .slice(0, 12);
 

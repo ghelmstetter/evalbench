@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { ModelView } from "@/lib/model-types";
 import type { LoadedSuite } from "@/lib/suite-types";
-import { judgesFor, JUDGE_GRADER } from "./graders";
-import { judgeLikelyCost, judgeWorstCost } from "./judge";
+import { judgesFor, JUDGE_GRADER, needsVision } from "./graders";
+import { judgeLikelyCost, judgeWorstCost, readTextWorstCost } from "./judge";
+import { IMAGE_INPUT_TOKENS } from "./pricing";
 
 /** The default judge panel: model IDs, ideally from different labs. */
 export async function getJudgeIds(): Promise<string[]> {
@@ -42,9 +43,22 @@ export function judgeCostFor(
   let worst = 0;
   let calls = 0;
   let judgesMissing = false;
+  const vision = needsVision(testCase);
+  // An image answer costs a judge about one image's worth of tokens to look at.
+  if (testCase.output === "image") likelyAnswerTokens = maxAnswerTokens = IMAGE_INPUT_TOKENS;
   for (const g of testCase.graders) {
+    if (g.type === "image-text") {
+      const reader = judgesFor(g, ctx, true)[0];
+      if (!reader) judgesMissing = true;
+      else {
+        calls++;
+        likely += readTextWorstCost(reader) * 0.5;
+        worst += readTextWorstCost(reader);
+      }
+      continue;
+    }
     if (g.type !== JUDGE_GRADER) continue;
-    const judges = judgesFor(g, ctx);
+    const judges = judgesFor(g, ctx, vision);
     if (!judges.length) judgesMissing = true;
     const criteria = Array.isArray(g.rubric) ? g.rubric.length : 1;
     for (const j of judges) {

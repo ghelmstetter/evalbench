@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { and, asc, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import pLimit from "p-limit";
 import { getDb, schema } from "@/db";
-import type { RunSpec, RunStatus } from "@/db/schema";
+import type { RunSpec, RunStatus, StoredImage } from "@/db/schema";
 import type { ModelView } from "@/lib/model-types";
 import type { LoadedSuite, RenderedCase } from "@/lib/suite-types";
 import { getProvider } from "@/lib/providers";
@@ -12,10 +12,12 @@ import { formatMoney } from "@/lib/format";
 import { getBudgets, recordSpend, runSpendByModel, spentSince, startOfMonth, startOfToday } from "./budgets";
 import { callModel, describeError } from "./call-model";
 import { gradeOutput } from "./graders";
+import { callImageModel } from "./images";
+import { imagePriceOf } from "./pricing";
 import { listModels } from "./models";
 import { getJudgeIds, judgeCostFor, resolveJudges } from "./judge-settings";
 import { estimateRun, estimateTokens, priceOf, resolveModels } from "./plan";
-import { getSuites } from "./suites";
+import { getSuites, readAttachment } from "./suites";
 
 /* ---------------------------------------------------------------- */
 /* Live events and the in-process registry                          */
@@ -69,6 +71,7 @@ export async function prepareRun(spec: RunSpec) {
   const suites = getSuites(spec.suiteIds);
   const models = await resolveModels(spec.modelIds);
   const { estimate, items } = await estimateRun(spec, suites, models);
+  if (!items.length) throw new RunError(`None of the picked models can do these cases. ${estimate.warnings.join(" ")}`, 422, { estimate });
   return { suites, models, estimate, items };
 }
 
@@ -170,7 +173,8 @@ async function execute(run: RunRow, abort: AbortController) {
   const runId = run.id;
   const suites = run.suites as LoadedSuite[];
   const caseOf = new Map<string, RenderedCase>();
-  for (const s of suites) for (const c of s.cases) caseOf.set(`${s.id}|${c.id}`, c);
+  // Snapshots from before image support lack these fields.
+  for (const s of suites) for (const c of s.cases) caseOf.set(`${s.id}|${c.id}`, { ...c, output: c.output ?? "text", attachments: c.attachments ?? [] });
   const allModels = new Map((await listModels()).map((m) => [m.id, m]));
 
   const items = await db
@@ -213,8 +217,8 @@ async function execute(run: RunRow, abort: AbortController) {
 
   const judgeCtx = { judges: resolveJudges(await getJudgeIds(), allModels), models: allModels };
 
-  async function grade(item: ItemRow, output: string, testCase: RenderedCase, candidate: ModelView) {
-    const { results, score } = await gradeOutput(output, testCase, { candidate, judges: judgeCtx.judges, models: allModels, signal: abort.signal });
+  async function grade(item: ItemRow, output: string, testCase: RenderedCase, candidate: ModelView, images: StoredImage[] = []) {
+    const { results, score } = await gradeOutput(output, testCase, { candidate, judges: judgeCtx.judges, models: allModels, signal: abort.signal }, images);
     await db.delete(schema.scores).where(eq(schema.scores.itemId, item.id));
     if (results.length)
       await db.insert(schema.scores).values(
@@ -298,12 +302,14 @@ async function execute(run: RunRow, abort: AbortController) {
       if (!(await reserve(model, judgeWorst))) return;
       try {
         await saveItem(item.id, { status: "running", startedAt: new Date(), error: null });
-        const score = await grade(item, hit.output, testCase, model);
-        const cost = priceOf(model, hit.inputTokens ?? 0, hit.outputTokens ?? 0);
+        const images = hit.images ?? [];
+        const score = await grade(item, hit.output, testCase, model, images);
+        const cost = hit.cost ?? (testCase.output === "image" ? imagePriceOf(model, images.length, hit.inputTokens ?? 0, hit.outputTokens) : priceOf(model, hit.inputTokens ?? 0, hit.outputTokens ?? 0));
         await saveItem(item.id, {
           status: "done",
           cached: true,
           output: hit.output,
+          images: images.length ? images : null,
           finishReason: hit.finishReason,
           inputTokens: hit.inputTokens,
           outputTokens: hit.outputTokens,
@@ -330,27 +336,32 @@ async function execute(run: RunRow, abort: AbortController) {
     if (!(await reserve(model, worst))) return;
     await saveItem(item.id, { status: "running", startedAt: new Date(), error: null });
     try {
-      const r = await callModel({
-        providerId: model.providerId,
-        modelId: model.modelId,
-        system: testCase.system,
-        messages: testCase.messages,
-        temperature: run.spec.temperature ?? testCase.temperature,
-        maxOutputTokens: maxOut,
-        signal: abort.signal,
-      });
-      const cost = priceOf(model, r.inputTokens ?? 0, r.outputTokens ?? 0);
+      const r = testCase.output === "image" ? await generate(model, testCase) : await answer(model, testCase, maxOut);
+      const cost = r.cost;
       const charged = cost ?? 0;
       modelCharged.set(model.id, (modelCharged.get(model.id) ?? 0) + charged);
       await recordSpend({ runId, modelId: model.id, providerId: model.providerId, kind: "model", cost: charged, inputTokens: r.inputTokens, outputTokens: r.outputTokens });
       await addCharge(charged);
       await db
         .insert(schema.responseCache)
-        .values({ key: item.cacheKey, modelId: model.id, output: r.text, finishReason: r.finishReason, inputTokens: r.inputTokens, outputTokens: r.outputTokens, reasoningTokens: r.reasoningTokens, latencyMs: r.latencyMs, ttftMs: r.ttftMs, createdAt: new Date() })
+        .values({
+          key: item.cacheKey,
+          modelId: model.id,
+          output: r.text,
+          finishReason: r.finishReason,
+          inputTokens: r.inputTokens,
+          outputTokens: r.outputTokens,
+          reasoningTokens: r.reasoningTokens,
+          latencyMs: r.latencyMs,
+          ttftMs: r.ttftMs,
+          images: r.images.length ? r.images : null,
+          cost,
+          createdAt: new Date(),
+        })
         .onConflictDoNothing();
       // Save the answer before judging, so the grid shows it while judges work.
-      await saveItem(item.id, { output: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, cost, charged });
-      const score = await grade(item, r.text, testCase, model);
+      await saveItem(item.id, { output: r.text, images: r.images.length ? r.images : null, inputTokens: r.inputTokens, outputTokens: r.outputTokens, cost, charged });
+      const score = await grade(item, r.text, testCase, model, r.images);
       await saveItem(item.id, {
         status: "done",
         output: r.text,
@@ -372,6 +383,47 @@ async function execute(run: RunRow, abort: AbortController) {
     } finally {
       release(model, worst);
     }
+  }
+
+  /** A text answer, with any attached images sent along. */
+  async function answer(model: ModelView, testCase: RenderedCase, maxOut: number) {
+    const r = await callModel({
+      providerId: model.providerId,
+      modelId: model.modelId,
+      system: testCase.system,
+      messages: testCase.messages,
+      attachments: testCase.attachments.map((a) => ({ data: readAttachment(a), mediaType: a.mediaType })),
+      temperature: run.spec.temperature ?? testCase.temperature,
+      maxOutputTokens: maxOut,
+      signal: abort.signal,
+      reference: testCase.reference,
+    });
+    return { ...r, images: [] as StoredImage[], cost: priceOf(model, r.inputTokens ?? 0, r.outputTokens ?? 0) };
+  }
+
+  /** An image. The prompt is the last user message; attachments become images to edit. */
+  async function generate(model: ModelView, testCase: RenderedCase) {
+    const prompt = testCase.messages.at(-1)?.content ?? "";
+    const r = await callImageModel({
+      providerId: model.providerId,
+      modelId: model.modelId,
+      prompt,
+      inputImages: testCase.attachments.map(readAttachment),
+      size: testCase.image?.size,
+      aspectRatio: testCase.image?.aspectRatio,
+      signal: abort.signal,
+    });
+    return {
+      text: "",
+      images: r.images,
+      finishReason: "stop",
+      inputTokens: r.inputTokens,
+      outputTokens: r.outputTokens,
+      reasoningTokens: null,
+      latencyMs: r.latencyMs,
+      ttftMs: null,
+      cost: imagePriceOf(model, r.images.length, r.inputTokens ?? estimateTokens(testCase), r.outputTokens),
+    };
   }
 
   try {

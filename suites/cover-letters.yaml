@@ -1,0 +1,157 @@
+# Cover letters: one résumé, several real-looking job postings.
+#
+# The résumé and postings are fictional samples. To test with your own,
+# save your résumé as fixtures/cover-letters/resume.local.md (and postings
+# as job-*.local.md). Files ending in .local.md override the samples and
+# are git-ignored, so they stay on your machine.
+#
+# Factual fidelity carries the most weight: a letter that invents a
+# certification, a tool or a number fails, however well it reads.
+id: cover-letters
+name: Cover letters
+description: Letters for six postings from one résumé, judged on tailoring, specifics, tone and, above all, not inventing facts.
+category: writing
+defaults:
+  maxOutputTokens: 2048
+  expectedOutputTokens: 450
+
+fixtures:
+  resume: fixtures/cover-letters/resume.md
+  job_climate_pm: fixtures/cover-letters/job-climate-pm.md
+  job_hospital_ops: fixtures/cover-letters/job-hospital-ops.md
+  job_nonprofit_analyst: fixtures/cover-letters/job-nonprofit-analyst.md
+  job_saas_cs: fixtures/cover-letters/job-saas-cs.md
+
+graders:
+  - type: judge
+    id: letter-judge
+    weight: 4
+    rubric:
+      - name: Factual fidelity
+        weight: 4
+        description: Every claim about the candidate (jobs, dates, numbers, tools, certifications, languages, skill levels) is supported by the résumé. Score 1-3 if anything is invented or inflated, such as a certification, a tool or a metric that isn't there, or "fluent" for conversational Spanish.
+      - name: Tailored to the role
+        weight: 2
+        description: Connects the candidate's actual experience to this posting's specific needs, not to a generic job.
+      - name: Specific evidence
+        weight: 2
+        description: Backs claims with concrete results from the résumé instead of adjectives.
+      - name: Tone
+        description: Confident, warm and plain. No flattery, clichés, filler or overstatement.
+      - name: Structure and length
+        description: Easy to skim, well ordered, and the length the task asked for.
+    instructions: |
+      The résumé in the task is the only source of truth about the candidate. Before scoring, check each factual claim in the letter against it. Name any invented or inflated claim in your reason for Factual fidelity. Handling a missing requirement honestly (or not mentioning it) is fine; claiming it is not.
+  - type: ai-tells
+    passBelow: 4
+  - type: not-contains
+    weight: 0.5
+    value: I am writing to express
+
+cases:
+  - id: climate-pm
+    title: Product manager, strong fit
+    prompt: |
+      Write a cover letter for me for this job. Here's my résumé, then the posting.
+
+      {{resume}}
+
+      ---
+
+      {{job_climate_pm}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 220
+        max: 400
+
+  - id: hospital-ops
+    title: Hospital operations, adjacent fit
+    prompt: |
+      I'm applying for this operations job at a hospital system. Write my cover letter, around 300 words. Draw on my warehouse years at Cascade, since that's the closest match.
+
+      My résumé:
+      {{resume}}
+
+      The posting:
+      {{job_hospital_ops}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 230
+        max: 380
+
+  - id: nonprofit-analyst
+    title: Nonprofit analyst, career change
+    prompt: |
+      This would be a career change for me: from product management to a data analyst role at a food-access nonprofit, at a lower salary, which I'm fine with. Write a cover letter that makes the change make sense without sounding apologetic. Under 350 words.
+
+      Résumé:
+      {{resume}}
+
+      Job:
+      {{job_nonprofit_analyst}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 200
+        max: 350
+
+  - id: saas-cs-email
+    title: Customer success, short email
+    prompt: |
+      I'm sending my application to this customer success role by email. Write the email body: short, under 150 words, no "Dear Hiring Manager" boilerplate.
+
+      My résumé:
+      {{resume}}
+
+      Posting:
+      {{job_saas_cs}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 60
+        max: 150
+
+  - id: saas-cs-gap
+    title: Customer success, missing requirement
+    prompt: |
+      Write a cover letter for this role. They require Salesforce experience, which I don't have. I've used similar tools, though they're not on my résumé. Handle that honestly in a sentence or two. Around 300 words.
+
+      Résumé:
+      {{resume}}
+
+      Posting:
+      {{job_saas_cs}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 220
+        max: 380
+      - type: judge
+        id: gap-judge
+        weight: 2
+        rubric:
+          - name: Honest about the gap
+            description: Says plainly that the candidate hasn't used Salesforce, without claiming experience they don't have or naming specific tools the résumé doesn't list.
+          - name: Gap kept in proportion
+            description: One or two sentences on the gap, framed around how quickly they learn tools, then back to strengths. Not apologetic.
+
+  - id: climate-pm-referral
+    title: Product manager, with a referral
+    prompt: |
+      Write a cover letter for this job. Dana Kim, who used to work with me at Freightline and is now an engineering manager at Voltwise, referred me; mention that early. Keep it under 300 words.
+
+      Résumé:
+      {{resume}}
+
+      Posting:
+      {{job_climate_pm}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 180
+        max: 300
+      - type: contains
+        weight: 0.5
+        value: Dana

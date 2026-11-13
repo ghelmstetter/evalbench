@@ -22,6 +22,8 @@ function defaultDataDir(): string {
 }
 
 export const DB_FILE = process.env.HARNESS_DB_FILE?.trim() || path.join(defaultDataDir(), "harness.db");
+/** Generated images and other files live next to the database. */
+export const DATA_DIR = path.dirname(DB_FILE);
 const LEGACY_DB = path.join(process.cwd(), "data", "harness.db");
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 const JOURNAL = path.join(MIGRATIONS, "meta", "_journal.json");

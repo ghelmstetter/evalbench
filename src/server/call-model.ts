@@ -1,5 +1,5 @@
 import "server-only";
-import { streamText, type LanguageModel } from "ai";
+import { streamText, type LanguageModel, type ModelMessage } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
@@ -21,9 +21,23 @@ export interface CallRequest {
   modelId: string;
   system?: string;
   messages: ChatMessage[];
+  /** Images sent with the last user message. */
+  attachments?: { data: Buffer; mediaType: string }[];
   temperature?: number;
   maxOutputTokens: number;
   signal?: AbortSignal;
+  /** The case's known-good answer. Only the mock models use it. */
+  reference?: string;
+}
+
+/** Chat messages for the SDK, with any attached images on the last user message. */
+export function toModelMessages(messages: ChatMessage[], attachments: { data: Buffer; mediaType: string }[] = []): ModelMessage[] {
+  const last = messages.length - 1;
+  return messages.map((m, i): ModelMessage => {
+    if (m.role === "assistant") return { role: "assistant", content: m.content };
+    if (i !== last || !attachments.length) return { role: "user", content: m.content };
+    return { role: "user", content: [...attachments.map((a) => ({ type: "image" as const, image: a.data, mediaType: a.mediaType })), { type: "text" as const, text: m.content }] };
+  });
 }
 
 export interface CallResult {
@@ -102,7 +116,7 @@ export async function callModel(req: CallRequest): Promise<TimedCallResult> {
   const result = streamText({
     model: languageModel(req.providerId, req.modelId),
     instructions: req.system,
-    messages: req.messages,
+    messages: toModelMessages(req.messages, req.attachments),
     temperature: req.temperature,
     maxOutputTokens: req.maxOutputTokens,
     // The SDK retries rate limits and server errors with backoff.

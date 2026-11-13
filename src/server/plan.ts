@@ -10,7 +10,7 @@ import type { LoadedSuite, RenderedCase } from "@/lib/suite-types";
 import { getBudgets, spentSince, startOfMonth, startOfToday } from "./budgets";
 import { getJudgeIds, judgeCostFor, resolveJudges } from "./judge-settings";
 import { listModels } from "./models";
-import { priceOf } from "./pricing";
+import { IMAGE_INPUT_TOKENS, imagePriceOf, priceOf } from "./pricing";
 
 export interface PlannedItem {
   suiteId: string;
@@ -26,13 +26,26 @@ export interface PlannedItem {
 /** Rough token count: about 3.5 characters per token for English, plus per-message overhead. */
 export function estimateTokens(c: RenderedCase): number {
   const chars = (c.system?.length ?? 0) + c.messages.reduce((s, m) => s + m.content.length, 0);
-  return Math.ceil(chars / 3.5) + 8 * (c.messages.length + (c.system ? 1 : 0));
+  return Math.ceil(chars / 3.5) + 8 * (c.messages.length + (c.system ? 1 : 0)) + c.attachments.length * IMAGE_INPUT_TOKENS;
 }
 
 export function cacheKeyFor(model: ModelView, c: RenderedCase, temperature: number | undefined, maxOutputTokens: number, repeat: number): string {
   return crypto
     .createHash("sha256")
-    .update(JSON.stringify({ p: model.providerId, m: model.modelId, s: c.system ?? null, msg: c.messages, t: temperature ?? null, max: maxOutputTokens, r: repeat }))
+    .update(
+      JSON.stringify({
+        p: model.providerId,
+        m: model.modelId,
+        s: c.system ?? null,
+        msg: c.messages,
+        t: temperature ?? null,
+        max: maxOutputTokens,
+        r: repeat,
+        // Only set for image work, so text answers cached before images existed still match.
+        ...(c.output === "image" ? { o: "image", img: c.image ?? null } : {}),
+        ...(c.attachments.length ? { a: c.attachments.map((a) => a.sha) } : {}),
+      }),
+    )
     .digest("hex");
 }
 
@@ -47,16 +60,39 @@ export async function resolveModels(ids: string[]): Promise<ModelView[]> {
     const m = all.find((x) => x.id === id);
     if (!m) throw new Error(`Unknown model "${id}". Refresh models, or check the ID.`);
     if (!m.available) throw new Error(`${m.name} (${id}) can't run: its provider has no key or isn't enabled.`);
-    if (!m.outputModalities.includes("text")) throw new Error(`${m.name} makes ${m.outputModalities.join("/")}, and image suites arrive in milestone 4.`);
     return m;
   });
 }
 
-export function planItems(spec: RunSpec, suites: LoadedSuite[], models: ModelView[]): PlannedItem[] {
+/** Why a model can't do a case, or null when it can. */
+export function cantDo(model: ModelView, c: RenderedCase): string | null {
+  if (c.output === "image" && !model.outputModalities.includes("image")) return "makes text, not images";
+  if (c.output === "text" && !model.outputModalities.includes("text")) return "only makes images";
+  if (c.attachments.length && !model.inputModalities.includes("image")) return "can't read images";
+  return null;
+}
+
+export interface SkippedPair {
+  modelId: string;
+  model: string;
+  reason: string;
+  cases: number;
+}
+
+export function planItems(spec: RunSpec, suites: LoadedSuite[], models: ModelView[], skipped: SkippedPair[] = []): PlannedItem[] {
   const items: PlannedItem[] = [];
+  const skip = new Map<string, SkippedPair>();
   for (const suite of suites)
     for (const c of suite.cases)
-      for (const model of models)
+      for (const model of models) {
+        const why = cantDo(model, c);
+        if (why) {
+          const k = `${model.id}|${why}`;
+          const s = skip.get(k) ?? { modelId: model.id, model: model.name, reason: why, cases: 0 };
+          s.cases++;
+          skip.set(k, s);
+          continue;
+        }
         for (let repeat = 0; repeat < spec.repeats; repeat++) {
           const temperature = spec.temperature ?? c.temperature;
           const maxOutputTokens = Math.min(spec.maxOutputTokens ?? c.maxOutputTokens, model.maxOutputTokens ?? Infinity);
@@ -71,6 +107,8 @@ export function planItems(spec: RunSpec, suites: LoadedSuite[], models: ModelVie
             inputTokensEst: estimateTokens(c),
           });
         }
+      }
+  skipped.push(...skip.values());
   return items;
 }
 
@@ -107,7 +145,8 @@ async function outputHistory() {
 const money = (n: number) => formatMoney(n);
 
 export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: ModelView[]): Promise<{ estimate: RunEstimate; items: (PlannedItem & { worst: number | null; likely: number | null; cached: boolean })[] }> {
-  const planned = planItems(spec, suites, models);
+  const skipped: SkippedPair[] = [];
+  const planned = planItems(spec, suites, models, skipped);
   const [cachedKeys, history, budgets, spentToday, spentThisMonth, allModels, judgeIds] = await Promise.all([
     existingCacheKeys(planned.map((p) => p.cacheKey)),
     outputHistory(),
@@ -132,11 +171,12 @@ export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: 
     const judging = judgeCostFor(p.testCase, p.inputTokensEst, likelyOut, p.maxOutputTokens, judgeCtx);
     if (judging.judgesMissing) judgesMissing = true;
     judgeCalls += judging.calls;
+    const image = p.testCase.output === "image";
     return {
       ...p,
       cached,
-      likely: priceOf(p.model, p.inputTokensEst, likelyOut),
-      worst: priceOf(p.model, p.inputTokensEst, p.maxOutputTokens),
+      likely: image ? imagePriceOf(p.model, 1, p.inputTokensEst) : priceOf(p.model, p.inputTokensEst, likelyOut),
+      worst: image ? imagePriceOf(p.model, 1, p.inputTokensEst) : priceOf(p.model, p.inputTokensEst, p.maxOutputTokens),
       // A cached answer's verdicts are usually cached too, so only fresh answers count toward likely judging cost.
       judgeLikely: cached ? 0 : judging.likely,
       judgeWorst: judging.worst,
@@ -175,7 +215,8 @@ export async function estimateRun(spec: RunSpec, suites: LoadedSuite[], models: 
   }
 
   const warnings: string[] = [];
-  if (judgesMissing) warnings.push("Some cases use judge graders, but no judges can run. Pick a judge panel in Settings, or those graders will be skipped.");
+  for (const s of skipped) warnings.push(`${s.model} ${s.reason}, so it skips ${s.cases} case${s.cases === 1 ? "" : "s"}.`);
+  if (judgesMissing) warnings.push("Some cases use judge graders, but no judges can run. Pick a judge panel in Settings (image cases need judges that can see images), or those graders will be skipped.");
   const models_ = [...byModel.values()];
   const unknown = models_.filter((m) => m.unknownPrice);
   if (unknown.length) warnings.push(`No price known for ${unknown.map((m) => m.label).join(", ")}. Their calls count as $0 against your limits. Add a price on the Models page to fix this.`);

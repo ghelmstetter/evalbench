@@ -27,8 +27,9 @@ export interface CodeTestResult {
 const IMAGES: Record<string, string> = {
   python: "python:3.12-alpine",
   javascript: "node:22-alpine",
+  typescript: "node:22-alpine",
 };
-const LANG_ALIASES: Record<string, string> = { python: "python", py: "python", python3: "python", javascript: "javascript", js: "javascript", node: "javascript", typescript: "javascript", ts: "javascript" };
+const LANG_ALIASES: Record<string, string> = { python: "python", py: "python", python3: "python", javascript: "javascript", js: "javascript", node: "javascript", typescript: "typescript", ts: "typescript" };
 const MARK = "@@EVALBENCH@@";
 
 /* ---------------------------------------------------------------- */
@@ -130,7 +131,8 @@ function ensureImage(bin: string, image: string): Promise<string | null> {
 /** The answer's code: the longest fenced block in the right language, else any block, else the whole answer. */
 export function extractCode(answer: string, language: string): string {
   const blocks = [...answer.matchAll(/```([\w+-]*)[^\n]*\n([\s\S]*?)```/g)].map((m) => ({ lang: LANG_ALIASES[m[1].toLowerCase()] ?? m[1].toLowerCase(), code: m[2] }));
-  const same = blocks.filter((b) => b.lang === language);
+  // TypeScript tasks also accept a JavaScript answer.
+  const same = blocks.filter((b) => b.lang === language || (language === "typescript" && b.lang === "javascript"));
   const pick = (same.length ? same : blocks).sort((a, b) => b.code.length - a.code.length)[0];
   return (pick?.code ?? answer).trim() + "\n";
 }
@@ -171,7 +173,7 @@ function pythonFiles(code: string, tests: string) {
   };
 }
 
-function javascriptFiles(code: string, tests: string) {
+function javascriptFiles(code: string, tests: string, typescript = false) {
   // Run the answer and the tests in one CommonJS file, so either module style works.
   const cleaned = code
     .replace(/^\s*import\s+[^;\n]+from\s+['"][^'"]+['"];?\s*$/gm, "")
@@ -197,7 +199,8 @@ ${tests}
   }
 })();
 `;
-  return { "run.cjs": run };
+  // Node strips TypeScript types itself (and transforms enums and namespaces).
+  return typescript ? { "run.cts": run } : { "run.cjs": run };
 }
 
 /* ---------------------------------------------------------------- */
@@ -211,7 +214,7 @@ export async function runCodeTests(opts: { answer: string; language: string; tes
   const code = extractCode(opts.answer, language);
   const empty = { passed: 0, total: 0, tests: [], stderr: "", timedOut: false, extracted: code.slice(0, 4000), ms: 0 };
   const image = IMAGES[language];
-  if (!image) return { ...empty, infraError: `No sandbox for "${opts.language}". Use python or javascript.` };
+  if (!image) return { ...empty, infraError: `No sandbox for "${opts.language}". Use python, javascript or typescript.` };
   if (!opts.tests.trim()) return { ...empty, infraError: "This code-tests grader has no tests." };
 
   const docker = await dockerStatus();
@@ -223,9 +226,14 @@ export async function runCodeTests(opts: { answer: string; language: string; tes
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "evalbench-"));
     const name = `evalbench-${crypto.randomBytes(5).toString("hex")}`;
     try {
-      const files = language === "python" ? pythonFiles(code, opts.tests) : javascriptFiles(code, opts.tests);
+      const files = language === "python" ? pythonFiles(code, opts.tests) : javascriptFiles(code, opts.tests, language === "typescript");
       for (const [f, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), body);
-      const cmd = language === "python" ? ["python", "-I", "-B", "-u", "run.py"] : ["node", "run.cjs"];
+      const cmd =
+        language === "python"
+          ? ["python", "-I", "-B", "-u", "run.py"]
+          : language === "typescript"
+            ? ["node", "--experimental-transform-types", "--disable-warning=ExperimentalWarning", "run.cts"]
+            : ["node", "run.cjs"];
       const started = performance.now();
       const r = await run(
         docker.bin!,

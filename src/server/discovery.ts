@@ -313,12 +313,13 @@ async function listFor(p: ProviderDef): Promise<Discovered[]> {
         modelId: m.modelId,
         name: m.name,
         labHint: "mock",
-        inputModalities: ["text"],
-        outputModalities: ["text"],
+        inputModalities: m.input ?? ["text"],
+        outputModalities: m.output ?? ["text"],
         contextWindow: 32_000,
         maxOutputTokens: 4096,
         inputPrice: m.inputPrice,
         outputPrice: m.outputPrice,
+        imagePrice: m.imagePrice ?? null,
         description: m.blurb,
       }));
   }

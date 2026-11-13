@@ -3,6 +3,15 @@ import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core
 export type Modality = "text" | "image" | "audio" | "video" | "file";
 export type ModelFamily = "frontier" | "open-weight" | "local" | "fine-tuned";
 
+/** A generated image saved in the data folder's images/ directory, named by content hash. */
+export interface StoredImage {
+  file: string;
+  mediaType: string;
+  width: number | null;
+  height: number | null;
+  bytes: number;
+}
+
 /** Fields a user can override by hand. Discovery never touches these. */
 export interface ModelOverrides {
   name?: string;
@@ -196,6 +205,8 @@ export const runItems = sqliteTable(
     tokensPerSec: real("tokens_per_sec"),
     /** Weighted grader score, 0–1. */
     score: real("score"),
+    /** Generated images, for image tasks. Files live in the data folder. */
+    images: text("images", { mode: "json" }).$type<StoredImage[]>(),
     error: text("error"),
     startedAt: integer("started_at", { mode: "timestamp_ms" }),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
@@ -233,6 +244,8 @@ export const responseCache = sqliteTable("response_cache", {
   reasoningTokens: integer("reasoning_tokens"),
   latencyMs: integer("latency_ms"),
   ttftMs: integer("ttft_ms"),
+  images: text("images", { mode: "json" }).$type<StoredImage[]>(),
+  cost: real("cost"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 

@@ -24,7 +24,7 @@ const MILESTONES = [
   { n: 9, title: "Fine-tune & distill", detail: "Datasets, training jobs, eluk2 and cloud GPU compute" },
   { n: 10, title: "Demo & launch", detail: "Read-only Vercel demo, README, open-source release" },
 ];
-const DONE = 3;
+const DONE = 4;
 
 export default async function Dashboard() {
   const [models, setups, spend, days, runs] = await Promise.all([listModels(), Promise.resolve(providerSetups()), spendSummary(), dailySpend(30), listRuns(5)]);

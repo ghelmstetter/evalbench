@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleStop, Loader2, RotateCw, X } from "lucide-react";
+import { CircleStop, Images, Loader2, RotateCw, X } from "lucide-react";
 import type { RunSpec, RunStatus } from "@/db/schema";
 import { RunStatusBadge, scoreColor } from "@/components/run-ui";
 import { Badge, Button, Card, LabDot } from "@/components/ui";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { formatMoney, formatMs } from "@/lib/format";
 import type { TellConfig } from "@/lib/tells";
 import { AnswerText, GraderResults } from "./GraderResults";
+import { AnswerImages, AttachmentStrip, Gallery, Lightbox, type GalleryEntry, type StoredImage } from "./ImageViews";
 
 /* Rows arrive as JSON, so dates are strings. */
 interface Item {
@@ -31,6 +32,7 @@ interface Item {
   ttftMs: number | null;
   tokensPerSec: number | null;
   score: number | null;
+  images?: StoredImage[] | null;
   error: string | null;
 }
 interface Score {
@@ -62,7 +64,7 @@ interface Detail {
 }
 export interface RunMeta {
   models: { id: string; name: string; lab: string }[];
-  suites: { id: string; name: string; cases: { id: string; title: string; prompt: string; expected: string | null }[] }[];
+  suites: { id: string; name: string; cases: { id: string; title: string; prompt: string; expected: string | null; output: "text" | "image"; attachments: string[] }[] }[];
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -77,6 +79,8 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
   const [busy, setBusy] = useState(false);
   const [resumeCap, setResumeCap] = useState(String(initial.run.spec.budgetCap));
   const [actionError, setActionError] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const imageCases = useMemo(() => meta.suites.flatMap((s) => s.cases.filter((c) => c.output === "image").map((c) => ({ ...c, suiteId: s.id }))), [meta.suites]);
 
   // Live updates.
   useEffect(() => {
@@ -95,15 +99,16 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
     return () => es.close();
   }, [run.id]);
 
-  // Grader details aren't in item events; refresh them when a task finishes and something is open.
+  // Grader details aren't in item events; refresh them when a task finishes and something shows them.
   const doneCount = items.filter((i) => i.status === "done").length;
+  const showsScores = !!selected || imageCases.length > 0;
   useEffect(() => {
-    if (!selected) return;
+    if (!showsScores) return;
     fetch(`/api/runs/${run.id}`)
       .then((r) => r.json())
       .then((d: Detail) => setScores(d.scores))
       .catch(() => {});
-  }, [selected, doneCount, run.id]);
+  }, [showsScores, doneCount, run.id]);
 
   const live = run.status === "running" || run.status === "queued";
   const finished = items.filter((i) => i.status === "done" || i.status === "error").length;
@@ -155,6 +160,42 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
     setBusy(false);
     router.refresh();
   }
+
+  // Every generated image, in gallery order (case, then model, then repeat).
+  const gallery = useMemo(() => {
+    const modelOf = new Map(meta.models.map((m) => [m.id, m]));
+    const scoresOf = new Map<string, Score[]>();
+    for (const sc of scores) scoresOf.set(sc.itemId, [...(scoresOf.get(sc.itemId) ?? []), sc]);
+    const entries: GalleryEntry[] = [];
+    for (const c of imageCases)
+      for (const m of meta.models)
+        for (const it of index.get(`${m.id}|${c.suiteId}|${c.id}`) ?? [])
+          (it.images ?? []).forEach((img, n) =>
+            entries.push({
+              key: `${it.id}#${n}`,
+              itemId: it.id,
+              image: img,
+              modelId: m.id,
+              modelName: modelOf.get(m.id)?.name ?? m.id,
+              lab: modelOf.get(m.id)?.lab ?? "other",
+              suiteId: c.suiteId,
+              caseId: c.id,
+              caseTitle: c.title,
+              prompt: c.prompt,
+              repeat: it.repeat,
+              score: it.score,
+              cost: it.cost,
+              latencyMs: it.latencyMs,
+              graders: (scoresOf.get(it.id) ?? []).map((g) => ({ type: g.graderType, id: g.graderId, pass: g.pass, score: g.score, failed: !!g.details?.failed })),
+            }),
+          );
+    return entries;
+  }, [imageCases, meta.models, index, scores]);
+  const galleryPending = useMemo(() => {
+    const m = new Map<string, "pending" | "running" | "error">();
+    for (const it of items) if (it.status !== "done") m.set(`${it.modelId}|${it.suiteId}|${it.caseId}`, it.status);
+    return m;
+  }, [items]);
 
   const capPct = Math.min(100, (run.charged / run.spec.budgetCap) * 100);
   const selectedItems = selected ? (index.get(`${selected.modelId}|${selected.suiteId}|${selected.caseId}`) ?? []) : [];
@@ -272,8 +313,8 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
                         <span className="tabular w-9 text-xs">{m.score == null ? "—" : `${Math.round(m.score * 100)}%`}</span>
                       </div>
                     </td>
-                    <td className="tabular px-3 py-2.5 text-right text-muted">
-                      {m.done}/{m.total}
+                    <td className="tabular px-3 py-2.5 text-right text-muted" title={m.total === 0 ? "This model can't do any case in these suites" : undefined}>
+                      {m.total === 0 ? "skipped" : `${m.done}/${m.total}`}
                       {m.errors > 0 && <span className="text-bad"> · {m.errors}✗</span>}
                     </td>
                     <td className="tabular px-3 py-2.5 text-right">{formatMoney(m.costPerTask)}</td>
@@ -287,6 +328,18 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
             </table>
           </div>
         </Card>
+
+        {imageCases.length > 0 && (
+          <Card className="p-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Images className="size-4 text-muted" /> Gallery
+              </h2>
+              <span className="text-[11px] text-faint">Click an image to enlarge it and compare models side by side. Dots are the graders.</span>
+            </div>
+            <Gallery entries={gallery} models={meta.models} cases={imageCases} pending={galleryPending} onOpen={setLightbox} />
+          </Card>
+        )}
 
         {/* Grid */}
         <Card className="p-5">
@@ -322,6 +375,14 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
                       s.cases.map((c) => {
                         const its = index.get(`${m.id}|${s.id}|${c.id}`) ?? [];
                         const isSel = selected?.modelId === m.id && selected.suiteId === s.id && selected.caseId === c.id;
+                        if (!its.length)
+                          return (
+                            <td key={`${s.id}|${c.id}`}>
+                              <span className="flex h-8 min-w-12 items-center justify-center rounded-md text-xs text-faint/60" title={`${m.name} can't do this case, so it was skipped`}>
+                                –
+                              </span>
+                            </td>
+                          );
                         return (
                           <td key={`${s.id}|${c.id}`}>
                             <button
@@ -350,7 +411,8 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
               <div className="min-w-0">
                 <div className="text-xs text-faint">{meta.models.find((m) => m.id === selected.modelId)?.name}</div>
                 <h3 className="font-semibold">{selectedCase.title}</h3>
-                <p className="mt-2 text-sm whitespace-pre-wrap text-muted">{selectedCase.prompt}</p>
+                <p className="mt-2 max-h-48 overflow-y-auto text-sm whitespace-pre-wrap text-muted">{selectedCase.prompt}</p>
+                <AttachmentStrip paths={selectedCase.attachments ?? []} />
                 {selectedCase.expected && (
                   <p className="mt-2 text-xs text-faint">
                     Expected: <span className="text-fg">{selectedCase.expected}</span>
@@ -389,7 +451,11 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
                     </span>
                   </div>
                   {it.error && <p className="rounded-md bg-bad-soft px-3 py-2 font-mono text-xs text-bad">{it.error}</p>}
-                  {it.output != null && <AnswerText output={it.output} tellConfig={tellConfig} tellsOn={showTells} />}
+                  {it.images?.length ? (
+                    <AnswerImages images={it.images} onOpen={(n) => setLightbox(`${it.id}#${n}`)} />
+                  ) : (
+                    it.output != null && <AnswerText output={it.output} tellConfig={tellConfig} tellsOn={showTells} />
+                  )}
                   {scores.some((s) => s.itemId === it.id) && <GraderResults scores={scores.filter((s) => s.itemId === it.id)} />}
                 </div>
               ))}
@@ -397,6 +463,7 @@ export function RunLive({ initial, meta, demo, tellConfig }: { initial: Detail; 
           </Card>
         )}
       </div>
+      {lightbox && gallery.some((g) => g.key === lightbox) && <Lightbox entries={gallery} openKey={lightbox} onClose={() => setLightbox(null)} onChange={setLightbox} />}
     </div>
   );
 }

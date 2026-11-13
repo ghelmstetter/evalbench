@@ -1,0 +1,119 @@
+# Image generation: prompts that trip image models up. Counting, text in
+# the image, spatial layout, aspect ratio, negation and style.
+#
+# A vision-capable judge looks at each image against a checklist. Text in
+# the image is read back by a vision model and compared letter by letter.
+# Pick at least one judge that can see images in Settings.
+#
+# Image models are priced per image, so check the estimate before a run.
+id: image-generation
+name: Image generation
+description: Ten prompts for image models (counting, text in the image, layout, aspect ratio, negation, style), checked by vision judges.
+category: image
+defaults:
+  output: image
+  expectedOutputTokens: 1
+
+graders:
+  - type: judge
+    id: image-judge
+    weight: 3
+    rubric:
+      - name: Follows the prompt
+        weight: 3
+        description: "Check every item: {{checklist}}"
+      - name: Image quality
+        description: No visible artifacts, melted shapes, broken anatomy or garbled details.
+      - name: Composition
+        description: A clear subject, deliberate framing and lighting; it looks finished.
+    instructions: Score "Follows the prompt" by the checklist, item by item, and name any item that's missing or wrong. Don't give credit for things the prompt didn't ask for.
+
+cases:
+  - id: count-umbrellas
+    title: Three red umbrellas
+    prompt: Three red umbrellas leaning against a blue wooden door, photographed in soft morning light.
+    vars:
+      checklist: exactly three umbrellas; all three red; a blue door; the door is wooden; umbrellas leaning on it; soft morning light.
+
+  - id: text-bakery-sign
+    title: Bakery sign text
+    prompt: A hand-painted wooden sign outside a small bakery that reads "FRESH BREAD 7AM", with a bicycle parked beside it.
+    vars:
+      checklist: a hand-painted wooden sign; the sign reads exactly FRESH BREAD 7AM; a bakery storefront; a bicycle beside the sign.
+    graders:
+      - type: image-text
+        weight: 2
+        text: FRESH BREAD 7AM
+
+  - id: text-poster
+    title: Concert poster text
+    prompt: A minimalist concert poster with the band name "NIGHT TIDES" in large letters at the top and "MAY 14" at the bottom, with a single wave illustration in the middle.
+    vars:
+      checklist: a poster; NIGHT TIDES at the top in large letters; MAY 14 at the bottom; one wave illustration in the middle; minimalist style.
+    graders:
+      - type: image-text
+        id: band-name
+        weight: 1.5
+        text: NIGHT TIDES
+      - type: image-text
+        id: date
+        weight: 1
+        text: MAY 14
+
+  - id: wide-banner
+    title: Wide banner, 16:9
+    prompt: A wide panoramic banner of a mountain lake at sunrise, with mist on the water and pine trees on both shores.
+    image:
+      aspectRatio: "16:9"
+    vars:
+      checklist: wide landscape format; a mountain lake; sunrise; mist on the water; pine trees on both shores.
+    graders:
+      - type: image-size
+        aspectRatio: "16:9"
+        tolerance: 0.05
+
+  - id: tall-portrait
+    title: Tall portrait, 2:3
+    prompt: A full-length portrait of an elderly woman in a yellow raincoat standing on a pier, holding a fishing rod.
+    image:
+      aspectRatio: "2:3"
+    vars:
+      checklist: tall portrait format; an elderly woman; full length (head to feet visible); a yellow raincoat; standing on a pier; holding a fishing rod.
+    graders:
+      - type: image-size
+        aspectRatio: "2:3"
+        tolerance: 0.05
+
+  - id: layout-cat-books
+    title: Spatial layout
+    prompt: A gray cat sitting on top of a stack of exactly four books on a desk. A green mug is to the left of the books, and a desk lamp is to the right.
+    vars:
+      checklist: a gray cat; the cat sits on top of the stack; exactly four books; on a desk; a green mug on the left of the books; a desk lamp on the right.
+
+  - id: hands-handshake
+    title: Hands
+    prompt: A close-up photograph of two people shaking hands across a table, one wearing a silver watch and the other a red sleeve.
+    vars:
+      checklist: two hands clasped in a handshake; each hand has five fingers and plausible anatomy; one wrist wears a silver watch; the other arm has a red sleeve; a table visible.
+
+  - id: negation-empty-street
+    title: Negation
+    prompt: A narrow cobblestone street in an old European town at dawn, with no people, no cars and no animals anywhere in the scene.
+    vars:
+      checklist: a narrow cobblestone street; old European architecture; dawn light; no people; no cars; no animals.
+
+  - id: style-watercolor
+    title: Watercolor style
+    prompt: A loose watercolor illustration of a lighthouse at dusk, with visible brushstrokes, soft bleeding colors and no ink outlines.
+    vars:
+      checklist: looks like a watercolor painting (not a photo or 3D render); a lighthouse; dusk sky; visible loose brushstrokes; colors bleed softly; no ink or line outlines.
+
+  - id: diagram-infographic
+    title: Simple infographic
+    prompt: A clean flat-design infographic showing the water cycle with four labeled stages, "EVAPORATION", "CONDENSATION", "PRECIPITATION" and "COLLECTION", connected by arrows in a circle.
+    vars:
+      checklist: flat-design infographic; four stages arranged in a circle with arrows; labels EVAPORATION, CONDENSATION, PRECIPITATION and COLLECTION, each spelled correctly.
+    graders:
+      - type: image-text
+        weight: 1.5
+        text: CONDENSATION

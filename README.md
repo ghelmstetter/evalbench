@@ -47,6 +47,8 @@ Runs started from the command line show up live in the app too.
 
 Suites are YAML files in [`suites/`](suites/README.md). See that folder's README for the format and the graders available.
 
+Evalbench ships with starter suites for coding (30 Python and TypeScript tasks), cover letters, creative writing, image generation and image understanding. The cover-letter suite uses a sample résumé; save your own as `suites/fixtures/cover-letters/resume.local.md` and it's used instead, without ever being committed.
+
 ## Code sandbox
 
 Code-test graders run each answer in a Docker container with no network, read-only files, 512 MB of memory, one CPU and a time limit. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it; Settings shows a "Code sandbox" card that turns green when it's ready. The first code test downloads `python:3.12-alpine` and `node:22-alpine`. Without Docker, code tests are skipped and left out of scores.
@@ -69,8 +71,8 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 1 | Skeleton: app shell, database, providers, automatic model discovery | Done |
 | 2 | Run engine: suite files, run grid, caching, cost and latency tracking, spending limits, command line | Done |
 | 3 | Graders: AI-tell detector, LLM judge panel, code sandbox (needs Docker Desktop) | Done |
-| 4 | Starter suites: coding, cover letters, creative writing, image generation | Next |
-| 5 | Results: leaderboard, comparisons, output viewer | |
+| 4 | Starter suites: coding, cover letters, creative writing, image generation and understanding | Done |
+| 5 | Results: leaderboard, comparisons, output viewer | Next |
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | |
 | 7 | Arena: blind A/B voting with Elo | |
 | 8 | Suite editor | |

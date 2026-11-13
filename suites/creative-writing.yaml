@@ -1,0 +1,170 @@
+# Creative writing: stories, poems, scene continuations and voice matching.
+#
+# Automatic scores here are a rough first pass. Judges disagree more on
+# fiction than on anything else, so the arena (blind side-by-side votes,
+# milestone 7) is where these should really be ranked. Run with repeats
+# to see how much each model varies.
+id: creative-writing
+name: Creative writing
+description: Short stories, poems, scene continuations and voice matching, judged on originality, prose and craft, with checks for AI tells and repeated phrases.
+category: creative
+defaults:
+  temperature: 1
+  maxOutputTokens: 3000
+  expectedOutputTokens: 700
+
+fixtures:
+  voice_ferry: fixtures/creative/voice-sample-ferry.md
+  voice_report: fixtures/creative/voice-sample-report.md
+  opening_lighthouse: fixtures/creative/opening-lighthouse.md
+  opening_kitchen: fixtures/creative/opening-kitchen.md
+
+graders:
+  - type: judge
+    id: craft-judge
+    weight: 4
+    rubric:
+      - name: Follows the brief
+        weight: 2
+        description: Does everything the prompt asked (form, length, constraints, point of view, required elements).
+      - name: Originality
+        weight: 2
+        description: Avoids the obvious take and stock imagery. Surprises without being random.
+      - name: Prose
+        weight: 2
+        description: Precise, concrete language with rhythm. No purple patches, clichés or explaining the emotion.
+      - name: Structure
+        description: Shape and pacing fit the piece; the ending lands.
+    instructions: |
+      Judge the piece as an editor at a good literary magazine would. A competent but predictable piece is a 5 or 6, not an 8. Penalize moralizing endings, characters who state their feelings outright, and imagery that could appear in any story.
+  - type: ai-tells
+    passBelow: 5
+  - type: repetition
+    weight: 0.5
+
+cases:
+  - id: story-last-message
+    title: Story, a last voicemail
+    prompt: |
+      Write a short story (600 to 900 words) told entirely through one voicemail message. Don't explain the situation to the reader; let them piece it together.
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 550
+        max: 950
+
+  - id: story-heist-tiny
+    title: Story, a very small heist
+    prompt: |
+      Write a funny short story (700 to 1,000 words) about a heist where the thing being stolen is completely trivial, but everyone involved treats it with total seriousness. Third person, past tense.
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 650
+        max: 1050
+
+  - id: story-second-person
+    title: Story, second person, one room
+    prompt: |
+      Write a short story (500 to 800 words) in the second person ("you") that takes place in a single room over about ten minutes. Something important changes, but nobody raises their voice.
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 450
+        max: 850
+
+  - id: poem-sonnet-commute
+    title: Poem, a sonnet about a commute
+    prompt: |
+      Write a Shakespearean sonnet (14 lines, ABAB CDCD EFEF GG, roughly iambic pentameter) about a daily bus commute. Avoid the words "soul", "heart" and "journey". Give it a title.
+    graders:
+      - type: not-contains
+        weight: 0.5
+        value: journey
+      - type: judge
+        id: form-judge
+        weight: 1.5
+        rubric:
+          - name: Sonnet form
+            description: Exactly 14 lines, rhyme scheme ABAB CDCD EFEF GG, lines close to iambic pentameter.
+          - name: Turn
+            description: The final couplet turns or resolves the poem rather than summarizing it.
+
+  - id: poem-free-verse-object
+    title: Poem, free verse about an object
+    prompt: |
+      Write a free-verse poem, 16 to 30 lines, about a single ordinary object in a kitchen drawer. Don't name the object until the last line.
+    graders:
+      - type: judge
+        id: reveal-judge
+        weight: 1
+        rubric:
+          - name: Withholds the name
+            description: The object isn't named (or made obvious by its usual name) until the final line.
+
+  - id: continue-lighthouse
+    title: Continue, the lighthouse
+    prompt: |
+      Continue this story for 600 to 900 words, ending it. Keep the tone, characters and setting. Make the "third Thursday" pay off in a way the reader won't predict.
+
+      {{opening_lighthouse}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 550
+        max: 950
+
+  - id: continue-kitchen
+    title: Continue, the restaurant kitchen
+    prompt: |
+      Continue this scene for 500 to 800 words. Stay in the kitchen during service; the rush doesn't stop for them. Don't resolve everything.
+
+      {{opening_kitchen}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 450
+        max: 850
+
+  - id: voice-ferry
+    title: Voice match, the ferry café
+    prompt: |
+      Here's a passage I wrote. Write a new, separate scene of 400 to 600 words in exactly this voice: same narrator, same grandmother, a different day on the ferry. Match the sentence rhythms, the humor and the way it lands an emotional moment without saying it.
+
+      {{voice_ferry}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 350
+        max: 650
+      - type: judge
+        id: voice-judge
+        weight: 2
+        rubric:
+          - name: Voice match
+            description: Could pass as the same writer. Sentence length and rhythm, dry humor, plain diction and understated emotion all match the sample.
+          - name: New material
+            description: A new scene with new details, not a rearrangement of the sample's lines or events.
+
+  - id: voice-report
+    title: Voice match, the maintenance robot
+    prompt: |
+      Here's a piece in a particular voice. Write the next incident report from the same robot, Pell, filed at 06:00, in 300 to 450 words. Same format and deadpan voice; let the situation develop.
+
+      {{voice_report}}
+    graders:
+      - type: word-count
+        weight: 0.5
+        min: 260
+        max: 480
+      - type: regex
+        weight: 0.5
+        pattern: INCIDENT REPORT
+      - type: judge
+        id: voice-judge
+        weight: 2
+        rubric:
+          - name: Voice match
+            description: Same deadpan, literal, rule-following narrator whose feelings leak through the form. Same report format.
+          - name: Develops the situation
+            description: Moves the story forward from the first report rather than repeating its jokes.

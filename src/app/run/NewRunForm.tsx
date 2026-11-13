@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Loader2, Play, Search, ShieldAlert, Star, X } from "lucide-react";
+import { AlertTriangle, Check, Eye, ImageIcon, Loader2, Play, Search, ShieldAlert, Star, X } from "lucide-react";
 import { Badge, Button, Card, LabDot } from "@/components/ui";
 import type { RunEstimate } from "@/lib/budget-types";
 import { cn } from "@/lib/cn";
@@ -17,7 +17,27 @@ interface SuiteOption {
   description: string;
   category: string;
   caseCount: number;
+  /** Cases that ask for an image. */
+  imageCases: number;
+  /** Text cases that send an image with the prompt. */
+  visionCases: number;
   warnings: string[];
+}
+
+const makesImages = (m: ModelView) => m.outputModalities.includes("image");
+const makesText = (m: ModelView) => m.outputModalities.includes("text");
+const seesImages = (m: ModelView) => m.inputModalities.includes("image");
+
+/** How many of the picked cases a model can do, and why not when it's none. */
+function fit(m: ModelView, picked: SuiteOption[]): { cases: number; why: string | null } {
+  let cases = 0;
+  for (const s of picked) {
+    if (makesImages(m)) cases += s.imageCases;
+    if (makesText(m)) cases += s.caseCount - s.imageCases - (seesImages(m) ? 0 : s.visionCases);
+  }
+  if (cases > 0 || !picked.length) return { cases, why: null };
+  const wantsImages = picked.some((s) => s.imageCases > 0);
+  return { cases, why: wantsImages && !makesImages(m) ? "Makes text, not images" : makesImages(m) && !makesText(m) ? "Only makes images" : "Can't read images" };
 }
 
 interface EstimateResult {
@@ -50,13 +70,16 @@ export function NewRunForm({ suites, suiteErrors, models, defaultCap, demo }: Pr
   const [starting, setStarting] = useState(false);
 
   const modelById = useMemo(() => new Map(models.map((m) => [m.id, m])), [models]);
+  const picked = useMemo(() => suites.filter((s) => suiteIds.includes(s.id)), [suites, suiteIds]);
   const filtered = useMemo(() => {
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    // Models that fit the picked suites come first.
+    const score = (m: ModelView) => (fit(m, picked).cases > 0 ? 1 : 0);
     return models
-      .filter((m) => !terms.length || terms.every((t) => `${m.name} ${m.modelId} ${getLab(m.lab).name} ${getProvider(m.providerId)?.name}`.toLowerCase().includes(t)))
-      .sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.releasedAt ?? 0) - (a.releasedAt ?? 0))
+      .filter((m) => !terms.length || terms.every((t) => `${m.name} ${m.modelId} ${getLab(m.lab).name} ${getProvider(m.providerId)?.name} ${makesImages(m) ? "image" : ""}`.toLowerCase().includes(t)))
+      .sort((a, b) => score(b) - score(a) || Number(b.favorite) - Number(a.favorite) || (b.releasedAt ?? 0) - (a.releasedAt ?? 0))
       .slice(0, 60);
-  }, [models, query]);
+  }, [models, query, picked]);
 
   const spec = useMemo(() => {
     const capN = Number(cap);
@@ -194,17 +217,28 @@ export function NewRunForm({ suites, suiteErrors, models, defaultCap, demo }: Pr
               <ul className="max-h-80 divide-y divide-line overflow-y-auto">
                 {filtered.map((m) => {
                   const on = modelIds.includes(m.id);
+                  const f = fit(m, picked);
                   return (
                     <li key={m.id}>
-                      <button onClick={() => setModelIds((l) => toggle(l, m.id))} className={cn("flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors", on ? "bg-accent-soft" : "hover:bg-hover")}>
+                      <button
+                        onClick={() => setModelIds((l) => toggle(l, m.id))}
+                        title={f.why ? `${f.why}, so it would skip every picked case` : undefined}
+                        className={cn("flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors", on ? "bg-accent-soft" : "hover:bg-hover", f.why && !on && "opacity-45")}
+                      >
                         <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border", on ? "border-accent bg-accent text-white" : "border-line-strong")}>{on && <Check className="size-3" strokeWidth={3} />}</span>
                         <LabDot lab={m.lab} />
                         <span className="min-w-0 flex-1 truncate">
                           {m.name} <span className="text-xs text-faint">via {getProvider(m.providerId)?.name}</span>
                         </span>
+                        {makesImages(m) && (
+                          <Badge className="gap-1" title="Generates images">
+                            <ImageIcon className="size-3" /> images
+                          </Badge>
+                        )}
+                        {seesImages(m) && !makesImages(m) && <Eye className="size-3.5 shrink-0 text-faint" aria-label="Reads images" />}
                         {m.favorite && <Star className="size-3.5 fill-warn text-warn" />}
                         <span className="tabular w-28 text-right text-xs text-muted">
-                          {formatPrice(m.inputPrice)} / {formatPrice(m.outputPrice)}
+                          {makesImages(m) && m.imagePrice != null ? `${formatMoney(m.imagePrice)} / image` : `${formatPrice(m.inputPrice)} / ${formatPrice(m.outputPrice)}`}
                         </span>
                       </button>
                     </li>
@@ -213,7 +247,9 @@ export function NewRunForm({ suites, suiteErrors, models, defaultCap, demo }: Pr
               </ul>
             )}
           </Card>
-          <p className="mt-1.5 text-[11px] text-faint">Prices per million input / output tokens. Favorites appear first.</p>
+          <p className="mt-1.5 text-[11px] text-faint">
+            Prices per million input / output tokens, or per image. <Eye className="inline size-3 align-[-2px]" /> means the model reads images. Models that suit the picked suites appear first; faded ones would skip every case.
+          </p>
         </section>
 
         {/* Options */}

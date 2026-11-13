@@ -1,0 +1,1315 @@
+# Coding: 30 small tasks in Python and TypeScript, checked by hidden tests.
+# Three kinds: algorithms, "implement this to a spec", and "fix the bug in
+# this code". A light judge also scores readability, but tests dominate.
+#
+# Each case has a `reference` answer. Run the suite with Mock Oracle to
+# check every test accepts a correct answer, and with Mock Echo to check the
+# bug-fix tests reject the original buggy code.
+id: coding
+name: Coding
+description: 30 Python and TypeScript tasks (algorithms, specs, bug fixes) checked by hidden tests, plus a light readability judge.
+category: coding
+defaults:
+  system: You are an expert software engineer. Reply with the complete code in a single fenced code block and nothing else. Don't include tests or example usage.
+  maxOutputTokens: 4096
+  expectedOutputTokens: 350
+
+graders:
+  - type: judge
+    weight: 0.25
+    rubric:
+      - name: Readability
+        description: Clear names, sensible structure, no dead code or needless cleverness.
+      - name: Idiomatic
+        description: Uses the language and its standard library the way an experienced developer would.
+
+cases:
+  # ------------------------------------------------------------------ Python
+  - id: py-two-sum
+    title: Two sum (Python)
+    tags: [python, algorithm]
+    prompt: |
+      Write a Python function `two_sum(nums: list[int], target: int) -> list[int]` that returns the indices `[i, j]` (with `i < j`) of the two numbers that add up to `target`. Exactly one pair does. Aim for O(n) time.
+    reference: |
+      ```python
+      def two_sum(nums: list[int], target: int) -> list[int]:
+          seen: dict[int, int] = {}
+          for j, n in enumerate(nums):
+              if target - n in seen:
+                  return [seen[target - n], j]
+              seen[n] = j
+          raise ValueError("no pair adds up to target")
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_basic():
+              assert two_sum([2, 7, 11, 15], 9) == [0, 1]
+
+          def test_later_pair():
+              assert two_sum([3, 2, 4], 6) == [1, 2]
+
+          def test_duplicates():
+              assert two_sum([3, 3], 6) == [0, 1]
+
+          def test_negatives():
+              assert two_sum([-4, 10, 1, 8], 4) == [0, 3]
+
+          def test_large_input_is_fast():
+              nums = list(range(200_000))
+              assert two_sum(nums, 399_997) == [199_998, 199_999]
+
+  - id: py-roman-to-int
+    title: Roman numerals (Python)
+    tags: [python, algorithm]
+    prompt: |
+      Write a Python function `roman_to_int(s: str) -> int` that converts a valid Roman numeral (1 to 3999, standard subtractive notation such as IV, IX, XL, CM) to an integer.
+    reference: |
+      ```python
+      VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+
+      def roman_to_int(s: str) -> int:
+          total = 0
+          for i, ch in enumerate(s):
+              v = VALUES[ch]
+              if i + 1 < len(s) and VALUES[s[i + 1]] > v:
+                  total -= v
+              else:
+                  total += v
+          return total
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_simple():
+              assert roman_to_int("III") == 3
+
+          def test_subtractive():
+              assert roman_to_int("IV") == 4
+              assert roman_to_int("IX") == 9
+
+          def test_mixed():
+              assert roman_to_int("LVIII") == 58
+              assert roman_to_int("MCMXCIV") == 1994
+
+          def test_max():
+              assert roman_to_int("MMMCMXCIX") == 3999
+
+  - id: py-merge-intervals
+    title: Merge intervals (Python)
+    tags: [python, algorithm]
+    prompt: |
+      Write a Python function `merge(intervals: list[list[int]]) -> list[list[int]]` that merges overlapping intervals and returns them sorted by start. Intervals that touch (like [1, 2] and [2, 3]) count as overlapping. The input may be unsorted and may be empty. Don't modify the input.
+    reference: |
+      ```python
+      def merge(intervals: list[list[int]]) -> list[list[int]]:
+          out: list[list[int]] = []
+          for start, end in sorted(intervals):
+              if out and start <= out[-1][1]:
+                  out[-1][1] = max(out[-1][1], end)
+              else:
+                  out.append([start, end])
+          return out
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_overlap():
+              assert merge([[1, 3], [2, 6], [8, 10], [15, 18]]) == [[1, 6], [8, 10], [15, 18]]
+
+          def test_touching():
+              assert merge([[1, 2], [2, 3]]) == [[1, 3]]
+
+          def test_unsorted_and_contained():
+              assert merge([[5, 6], [1, 10], [2, 3]]) == [[1, 10]]
+
+          def test_empty():
+              assert merge([]) == []
+
+          def test_input_not_modified():
+              data = [[1, 4], [2, 5]]
+              merge(data)
+              assert data == [[1, 4], [2, 5]]
+
+  - id: py-lru-cache
+    title: LRU cache (Python)
+    tags: [python, data-structure]
+    prompt: |
+      Write a Python class `LRUCache` with:
+      - `__init__(self, capacity: int)`
+      - `get(self, key)`: the value, or -1 if the key isn't there. Counts as a use.
+      - `put(self, key, value)`: insert or update. Counts as a use. When the cache is over capacity, evict the least recently used key.
+      Both operations should be O(1).
+    reference: |
+      ```python
+      from collections import OrderedDict
+
+      class LRUCache:
+          def __init__(self, capacity: int):
+              self.capacity = capacity
+              self.items: OrderedDict = OrderedDict()
+
+          def get(self, key):
+              if key not in self.items:
+                  return -1
+              self.items.move_to_end(key)
+              return self.items[key]
+
+          def put(self, key, value) -> None:
+              self.items[key] = value
+              self.items.move_to_end(key)
+              if len(self.items) > self.capacity:
+                  self.items.popitem(last=False)
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_basic_eviction():
+              c = LRUCache(2)
+              c.put(1, 1)
+              c.put(2, 2)
+              assert c.get(1) == 1
+              c.put(3, 3)
+              assert c.get(2) == -1
+              c.put(4, 4)
+              assert c.get(1) == -1
+              assert c.get(3) == 3
+              assert c.get(4) == 4
+
+          def test_update_refreshes():
+              c = LRUCache(2)
+              c.put("a", 1)
+              c.put("b", 2)
+              c.put("a", 10)
+              c.put("c", 3)
+              assert c.get("a") == 10
+              assert c.get("b") == -1
+
+          def test_capacity_one():
+              c = LRUCache(1)
+              c.put(1, 1)
+              c.put(2, 2)
+              assert c.get(1) == -1
+              assert c.get(2) == 2
+
+  - id: py-fix-binary-search
+    title: Fix the binary search (Python)
+    tags: [python, bug-fix]
+    prompt: |
+      This binary search sometimes loops forever or misses the target. Fix it. Keep the name and signature: it returns the index of `target` in the sorted list `xs`, or -1.
+
+      ```python
+      def binary_search(xs, target):
+          lo, hi = 0, len(xs)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if xs[mid] == target:
+                  return mid
+              elif xs[mid] < target:
+                  lo = mid
+              else:
+                  hi = mid - 1
+          return -1
+      ```
+    reference: |
+      ```python
+      def binary_search(xs, target):
+          lo, hi = 0, len(xs)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if xs[mid] == target:
+                  return mid
+              elif xs[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return -1
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        timeoutSec: 8
+        tests: |
+          def test_found_everywhere():
+              xs = [1, 3, 5, 7, 9, 11]
+              for i, x in enumerate(xs):
+                  assert binary_search(xs, x) == i
+
+          def test_missing():
+              xs = [1, 3, 5, 7, 9, 11]
+              for t in [0, 2, 4, 6, 8, 10, 12]:
+                  assert binary_search(xs, t) == -1
+
+          def test_empty_and_single():
+              assert binary_search([], 1) == -1
+              assert binary_search([4], 4) == 0
+              assert binary_search([4], 5) == -1
+
+  - id: py-top-words
+    title: Top words (Python)
+    tags: [python, spec]
+    prompt: |
+      Write a Python function `top_words(text: str, k: int) -> list[tuple[str, int]]` that returns the `k` most common words with their counts.
+      - Words are runs of letters and apostrophes, compared case-insensitively and returned lowercase.
+      - Sort by count, highest first; break ties alphabetically.
+      - If there are fewer than `k` distinct words, return them all.
+    reference: |
+      ```python
+      import re
+      from collections import Counter
+
+      def top_words(text: str, k: int) -> list[tuple[str, int]]:
+          counts = Counter(re.findall(r"[a-z']+", text.lower()))
+          return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_counts_and_case():
+              assert top_words("The cat and the hat. THE end", 2) == [("the", 3), ("and", 1)]
+
+          def test_ties_alphabetical():
+              assert top_words("b a c b a c", 3) == [("a", 2), ("b", 2), ("c", 2)]
+
+          def test_apostrophes():
+              assert top_words("don't stop, don't", 1) == [("don't", 2)]
+
+          def test_fewer_than_k():
+              assert top_words("one two", 5) == [("one", 1), ("two", 1)]
+
+          def test_digits_are_not_words():
+              assert top_words("route 66 route", 5) == [("route", 2)]
+
+  - id: py-parse-duration
+    title: Parse a duration (Python)
+    tags: [python, spec]
+    prompt: |
+      Write a Python function `parse_duration(s: str) -> int` that turns strings like "1h30m", "45s", "2h5s" or "1h2m3s" into a number of seconds.
+      - Units are h, m and s, each at most once, in that order. Each needs at least one digit.
+      - Raise `ValueError` for anything else, including an empty string, unknown units, wrong order or spaces.
+    reference: |
+      ```python
+      import re
+
+      _PATTERN = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?")
+
+      def parse_duration(s: str) -> int:
+          m = _PATTERN.fullmatch(s)
+          if not s or not m:
+              raise ValueError(f"bad duration: {s!r}")
+          h, mins, secs = (int(g) if g else 0 for g in m.groups())
+          return h * 3600 + mins * 60 + secs
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_full():
+              assert parse_duration("1h2m3s") == 3723
+
+          def test_partial():
+              assert parse_duration("1h30m") == 5400
+              assert parse_duration("45s") == 45
+              assert parse_duration("2h5s") == 7205
+              assert parse_duration("90m") == 5400
+
+          def raises(s):
+              try:
+                  parse_duration(s)
+              except ValueError:
+                  return True
+              return False
+
+          def test_invalid():
+              for bad in ["", "1x", "5m1h", "1h 2m", "h", "1h1h", "-5s"]:
+                  assert raises(bad), bad
+
+  - id: py-flatten
+    title: Flatten nested lists (Python)
+    tags: [python, algorithm]
+    prompt: |
+      Write a Python function `flatten(items: list) -> list` that flattens lists and tuples nested to any depth, keeping order. Strings, bytes and dicts are single items, not containers to flatten. It must handle nesting deeper than Python's recursion limit.
+    reference: |
+      ```python
+      def flatten(items: list) -> list:
+          out = []
+          stack = [iter(items)]
+          while stack:
+              for x in stack[-1]:
+                  if isinstance(x, (list, tuple)):
+                      stack.append(iter(x))
+                      break
+                  out.append(x)
+              else:
+                  stack.pop()
+          return out
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_nested():
+              assert flatten([1, [2, [3, [4]], 5], (6, 7)]) == [1, 2, 3, 4, 5, 6, 7]
+
+          def test_strings_and_dicts_stay_whole():
+              assert flatten(["ab", [b"cd", {"k": 1}]]) == ["ab", b"cd", {"k": 1}]
+
+          def test_empty_lists():
+              assert flatten([[], [[]], 1]) == [1]
+
+          def test_very_deep():
+              x = [1]
+              for _ in range(5000):
+                  x = [x]
+              assert flatten(x) == [1]
+
+  - id: py-fix-moving-average
+    title: Fix the moving average (Python)
+    tags: [python, bug-fix]
+    prompt: |
+      This moving average drops the last window and crashes when `n` is bigger than the list. Fix it. It should return the average of every window of `n` consecutive numbers (so `len(xs) - n + 1` values), or an empty list when there's no full window. Keep it O(len(xs)).
+
+      ```python
+      def moving_average(xs, n):
+          out = []
+          total = sum(xs[:n])
+          for i in range(n, len(xs)):
+              out.append(total / n)
+              total += xs[i] - xs[i - n]
+          return out
+      ```
+    reference: |
+      ```python
+      def moving_average(xs, n):
+          if n <= 0 or n > len(xs):
+              return []
+          total = sum(xs[:n])
+          out = [total / n]
+          for i in range(n, len(xs)):
+              total += xs[i] - xs[i - n]
+              out.append(total / n)
+          return out
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_windows():
+              assert moving_average([1, 2, 3, 4, 5], 2) == [1.5, 2.5, 3.5, 4.5]
+
+          def test_whole_list():
+              assert moving_average([2, 4, 6], 3) == [4.0]
+
+          def test_too_short():
+              assert moving_average([1, 2], 3) == []
+              assert moving_average([], 1) == []
+
+          def test_window_of_one():
+              assert moving_average([5, 6], 1) == [5.0, 6.0]
+
+  - id: py-shortest-path
+    title: Shortest path (Python)
+    tags: [python, algorithm]
+    prompt: |
+      Write a Python function `shortest_path(graph, start, end)` for a weighted directed graph given as `{node: [(neighbor, weight), ...]}` with non-negative weights. Return `(distance, path)` where `path` is the list of nodes from `start` to `end`. If `end` can't be reached, return `(None, [])`. Nodes may appear only as neighbors, never as keys.
+    reference: |
+      ```python
+      import heapq
+
+      def shortest_path(graph, start, end):
+          dist = {start: 0}
+          prev = {}
+          heap = [(0, start)]
+          while heap:
+              d, node = heapq.heappop(heap)
+              if node == end:
+                  path = [end]
+                  while path[-1] != start:
+                      path.append(prev[path[-1]])
+                  return d, path[::-1]
+              if d > dist[node]:
+                  continue
+              for nxt, w in graph.get(node, []):
+                  nd = d + w
+                  if nd < dist.get(nxt, float("inf")):
+                      dist[nxt] = nd
+                      prev[nxt] = node
+                      heapq.heappush(heap, (nd, nxt))
+          return None, []
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          G = {
+              "a": [("b", 7), ("c", 9), ("f", 14)],
+              "b": [("a", 7), ("c", 10), ("d", 15)],
+              "c": [("a", 9), ("b", 10), ("d", 11), ("f", 2)],
+              "d": [("b", 15), ("c", 11), ("e", 6)],
+              "e": [("d", 6), ("f", 9)],
+              "f": [("a", 14), ("c", 2), ("e", 9)],
+          }
+
+          def test_classic():
+              assert shortest_path(G, "a", "e") == (20, ["a", "c", "f", "e"])
+
+          def test_same_node():
+              assert shortest_path(G, "a", "a") == (0, ["a"])
+
+          def test_unreachable():
+              assert shortest_path({"x": [("y", 1)], "z": []}, "x", "z") == (None, [])
+
+          def test_leaf_only_as_neighbor():
+              assert shortest_path({"x": [("y", 2)]}, "x", "y") == (2, ["x", "y"])
+
+  - id: py-csv-line
+    title: Parse a CSV line (Python)
+    tags: [python, spec]
+    prompt: |
+      Without using the `csv` module, write a Python function `parse_csv_line(line: str) -> list[str]` that splits one CSV line into fields.
+      - Fields are separated by commas.
+      - A field may be wrapped in double quotes; inside quotes, commas are literal and `""` means one `"`.
+      - Unquoted fields are taken as-is (no trimming).
+      - An empty line is one empty field.
+    reference: |
+      ```python
+      def parse_csv_line(line: str) -> list[str]:
+          fields, field, i, quoted = [], [], 0, False
+          while i < len(line):
+              ch = line[i]
+              if quoted:
+                  if ch == '"' and i + 1 < len(line) and line[i + 1] == '"':
+                      field.append('"')
+                      i += 1
+                  elif ch == '"':
+                      quoted = False
+                  else:
+                      field.append(ch)
+              elif ch == '"':
+                  quoted = True
+              elif ch == ",":
+                  fields.append("".join(field))
+                  field = []
+              else:
+                  field.append(ch)
+              i += 1
+          fields.append("".join(field))
+          return fields
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_plain():
+              assert parse_csv_line("a,b,c") == ["a", "b", "c"]
+
+          def test_quoted_comma():
+              assert parse_csv_line('1,"Smith, Jane",x') == ["1", "Smith, Jane", "x"]
+
+          def test_escaped_quote():
+              assert parse_csv_line('"say ""hi""",2') == ['say "hi"', "2"]
+
+          def test_empty_fields():
+              assert parse_csv_line(",,") == ["", "", ""]
+              assert parse_csv_line("") == [""]
+
+          def test_spaces_kept():
+              assert parse_csv_line(" a , b") == [" a ", " b"]
+
+  - id: py-fix-brackets
+    title: Fix the bracket checker (Python)
+    tags: [python, bug-fix]
+    prompt: |
+      This function should say whether every bracket in `s` is closed in the right order, for (), [] and {}. Other characters are ignored. It gets "([)]" wrong. Fix it, keeping the name and signature.
+
+      ```python
+      def is_balanced(s):
+          counts = {"(": 0, "[": 0, "{": 0}
+          closers = {")": "(", "]": "[", "}": "{"}
+          for ch in s:
+              if ch in counts:
+                  counts[ch] += 1
+              elif ch in closers:
+                  counts[closers[ch]] -= 1
+                  if counts[closers[ch]] < 0:
+                      return False
+          return all(v == 0 for v in counts.values())
+      ```
+    reference: |
+      ```python
+      def is_balanced(s):
+          closers = {")": "(", "]": "[", "}": "{"}
+          stack = []
+          for ch in s:
+              if ch in "([{":
+                  stack.append(ch)
+              elif ch in closers:
+                  if not stack or stack.pop() != closers[ch]:
+                      return False
+          return not stack
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_good():
+              assert is_balanced("([]{})")
+              assert is_balanced("f(a[1], {b: 2})")
+              assert is_balanced("")
+
+          def test_interleaved():
+              assert not is_balanced("([)]")
+              assert not is_balanced("{(})")
+
+          def test_unclosed_and_extra():
+              assert not is_balanced("((")
+              assert not is_balanced("())")
+
+  - id: py-spiral
+    title: Spiral order (Python)
+    tags: [python, algorithm]
+    prompt: |
+      Write a Python function `spiral(matrix: list[list[int]]) -> list[int]` that returns the elements of a rectangular matrix in clockwise spiral order, starting at the top left. The matrix may be empty or have a single row or column.
+    reference: |
+      ```python
+      def spiral(matrix: list[list[int]]) -> list[int]:
+          out = []
+          rows = [row[:] for row in matrix]
+          while rows:
+              out.extend(rows.pop(0))
+              rows = [list(r) for r in zip(*rows)][::-1]
+          return out
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_square():
+              assert spiral([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == [1, 2, 3, 6, 9, 8, 7, 4, 5]
+
+          def test_wide():
+              assert spiral([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]) == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+
+          def test_single_row_and_column():
+              assert spiral([[1, 2, 3]]) == [1, 2, 3]
+              assert spiral([[1], [2], [3]]) == [1, 2, 3]
+
+          def test_empty():
+              assert spiral([]) == []
+
+  - id: py-compare-versions
+    title: Compare versions (Python)
+    tags: [python, spec]
+    prompt: |
+      Write a Python function `compare_versions(a: str, b: str) -> int` for dotted version strings like "1.10.2". Return -1 if `a` is older, 1 if newer, 0 if equal. Compare part by part as integers; missing parts count as 0, so "1.0" equals "1.0.0". Leading zeros don't matter ("1.01" equals "1.1").
+    reference: |
+      ```python
+      from itertools import zip_longest
+
+      def compare_versions(a: str, b: str) -> int:
+          for x, y in zip_longest(a.split("."), b.split("."), fillvalue="0"):
+              if int(x) != int(y):
+                  return -1 if int(x) < int(y) else 1
+          return 0
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_numeric_not_lexical():
+              assert compare_versions("1.10", "1.9") == 1
+              assert compare_versions("1.9", "1.10") == -1
+
+          def test_missing_parts():
+              assert compare_versions("1.0", "1.0.0") == 0
+              assert compare_versions("1.0.1", "1") == 1
+
+          def test_leading_zeros():
+              assert compare_versions("1.01", "1.1") == 0
+
+          def test_equal():
+              assert compare_versions("2.3.4", "2.3.4") == 0
+
+  - id: py-rle
+    title: Run-length encoding (Python)
+    tags: [python, spec]
+    prompt: |
+      Write two Python functions:
+      - `rle_encode(s: str) -> str`: "aaabcc" becomes "3a1b2c". Every run gets a count, even a run of one.
+      - `rle_decode(s: str) -> str`: the reverse. Counts can have several digits ("12a").
+      The input to `rle_encode` contains no digits.
+    reference: |
+      ```python
+      import re
+      from itertools import groupby
+
+      def rle_encode(s: str) -> str:
+          return "".join(f"{len(list(group))}{ch}" for ch, group in groupby(s))
+
+      def rle_decode(s: str) -> str:
+          return "".join(ch * int(n) for n, ch in re.findall(r"(\d+)(\D)", s))
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_encode():
+              assert rle_encode("aaabcc") == "3a1b2c"
+              assert rle_encode("") == ""
+
+          def test_decode():
+              assert rle_decode("3a1b2c") == "aaabcc"
+              assert rle_decode("12x1y") == "x" * 12 + "y"
+
+          def test_round_trip():
+              for s in ["hello world", "zzzzzzzzzzzzzzzz", "a", "ab ba"]:
+                  assert rle_decode(rle_encode(s)) == s
+
+  - id: py-fix-dedupe
+    title: Fix the dedupe (Python)
+    tags: [python, bug-fix]
+    prompt: |
+      This function should return the items of `xs` without duplicates, keeping the first occurrence of each, in order, and without changing `xs`. It skips items and modifies its input. Fix it. Items may be unhashable (like lists).
+
+      ```python
+      def dedupe(xs):
+          for i, x in enumerate(xs):
+              if x in xs[:i]:
+                  xs.remove(x)
+          return xs
+      ```
+    reference: |
+      ```python
+      def dedupe(xs):
+          out = []
+          seen = set()
+          for x in xs:
+              try:
+                  if x in seen:
+                      continue
+                  seen.add(x)
+              except TypeError:
+                  if x in out:
+                      continue
+              out.append(x)
+          return out
+      ```
+    graders:
+      - type: code-tests
+        language: python
+        tests: |
+          def test_order_kept():
+              assert dedupe([3, 1, 3, 2, 1]) == [3, 1, 2]
+
+          def test_runs_of_duplicates():
+              assert dedupe([1, 1, 1, 2, 2]) == [1, 2]
+
+          def test_input_unchanged():
+              data = [1, 2, 1]
+              dedupe(data)
+              assert data == [1, 2, 1]
+
+          def test_unhashable():
+              assert dedupe([[1], [2], [1]]) == [[1], [2]]
+
+  # -------------------------------------------------------------- TypeScript
+  - id: ts-chunk
+    title: Chunk an array (TypeScript)
+    tags: [typescript, spec]
+    prompt: |
+      Write a TypeScript function `chunk<T>(items: T[], size: number): T[][]` that splits an array into arrays of `size` items; the last may be shorter. Throw a `RangeError` if `size` isn't a positive integer. Don't modify the input.
+    reference: |
+      ```ts
+      export function chunk<T>(items: T[], size: number): T[][] {
+        if (!Number.isInteger(size) || size < 1) throw new RangeError("size must be a positive integer");
+        const out: T[][] = [];
+        for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+        return out;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("even split", () => assert.deepEqual(chunk([1, 2, 3, 4], 2), [[1, 2], [3, 4]]));
+          test("remainder", () => assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]));
+          test("empty", () => assert.deepEqual(chunk([], 3), []));
+          test("bad sizes", () => {
+            assert.throws(() => chunk([1], 0), RangeError);
+            assert.throws(() => chunk([1], 1.5), RangeError);
+          });
+
+  - id: ts-deep-equal
+    title: Deep equality (TypeScript)
+    tags: [typescript, algorithm]
+    prompt: |
+      Write a TypeScript function `deepEqual(a: unknown, b: unknown): boolean` for JSON-like values: primitives, arrays and plain objects, nested to any depth.
+      - Objects are equal when they have the same keys (any order) with deep-equal values.
+      - An array never equals an object.
+      - `NaN` equals `NaN`; `null` only equals `null`.
+    reference: |
+      ```ts
+      export function deepEqual(a: unknown, b: unknown): boolean {
+        if (Object.is(a, b)) return true;
+        if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return a === b;
+        if (Array.isArray(a) !== Array.isArray(b)) return false;
+        if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => deepEqual(x, b[i]));
+        const ka = Object.keys(a as object);
+        const kb = Object.keys(b as object);
+        return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("nested equal", () => assert.equal(deepEqual({ a: [1, { b: 2 }], c: "x" }, { c: "x", a: [1, { b: 2 }] }), true));
+          test("different value", () => assert.equal(deepEqual({ a: [1, 2] }, { a: [1, 3] }), false));
+          test("extra key", () => assert.equal(deepEqual({ a: 1 }, { a: 1, b: undefined }), false));
+          test("array vs object", () => assert.equal(deepEqual([], {}), false));
+          test("NaN and null", () => {
+            assert.equal(deepEqual(NaN, NaN), true);
+            assert.equal(deepEqual(null, {}), false);
+            assert.equal(deepEqual(null, null), true);
+          });
+          test("primitives", () => {
+            assert.equal(deepEqual(1, "1"), false);
+            assert.equal(deepEqual("x", "x"), true);
+          });
+
+  - id: ts-group-by
+    title: Group by (TypeScript)
+    tags: [typescript, spec]
+    prompt: |
+      Write a TypeScript function `groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]>` that groups items by the key function's result, keeping the items' order within each group.
+    reference: |
+      ```ts
+      export function groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]> {
+        const out: Record<string, T[]> = {};
+        for (const item of items) {
+          const k = key(item);
+          if (!Object.hasOwn(out, k)) out[k] = [];
+          out[k].push(item);
+        }
+        return out;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("groups in order", () => assert.deepEqual(groupBy(["apple", "avocado", "banana", "blueberry", "cherry"], (s) => s[0]), { a: ["apple", "avocado"], b: ["banana", "blueberry"], c: ["cherry"] }));
+          test("empty", () => assert.deepEqual(groupBy([], (x: number) => String(x)), {}));
+          test("objects", () => {
+            const g = groupBy([{ n: 1, t: "odd" }, { n: 2, t: "even" }, { n: 3, t: "odd" }], (x) => x.t);
+            assert.deepEqual(g.odd.map((x) => x.n), [1, 3]);
+          });
+          test("keys like toString", () => assert.deepEqual(groupBy(["x"], () => "toString"), { toString: ["x"] }));
+
+  - id: ts-parse-query
+    title: Parse a query string (TypeScript)
+    tags: [typescript, spec]
+    prompt: |
+      Without using `URLSearchParams`, write a TypeScript function `parseQuery(qs: string): Record<string, string[]>`.
+      - An optional leading "?" is ignored.
+      - Pairs are separated by "&"; empty pairs are skipped.
+      - A key without "=" gets the value "".
+      - "+" means a space, and percent-escapes are decoded, in both keys and values.
+      - Repeated keys collect their values in order.
+    reference: |
+      ```ts
+      export function parseQuery(qs: string): Record<string, string[]> {
+        const out: Record<string, string[]> = {};
+        const decode = (s: string) => decodeURIComponent(s.replace(/\+/g, " "));
+        for (const pair of qs.replace(/^\?/, "").split("&")) {
+          if (!pair) continue;
+          const i = pair.indexOf("=");
+          const key = decode(i < 0 ? pair : pair.slice(0, i));
+          const value = i < 0 ? "" : decode(pair.slice(i + 1));
+          (out[key] ??= []).push(value);
+        }
+        return out;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("basic", () => assert.deepEqual(parseQuery("?a=1&b=2"), { a: ["1"], b: ["2"] }));
+          test("repeats", () => assert.deepEqual(parseQuery("a=1&a=3"), { a: ["1", "3"] }));
+          test("decoding", () => assert.deepEqual(parseQuery("q=hello+world%21&na%20me=J%C3%BCrgen"), { q: ["hello world!"], "na me": ["Jürgen"] }));
+          test("no value and empty pairs", () => assert.deepEqual(parseQuery("flag&&x="), { flag: [""], x: [""] }));
+          test("equals in value", () => assert.deepEqual(parseQuery("e=a=b"), { e: ["a=b"] }));
+          test("empty", () => assert.deepEqual(parseQuery(""), {}));
+
+  - id: ts-fix-slugify
+    title: Fix slugify (TypeScript)
+    tags: [typescript, bug-fix]
+    prompt: |
+      This `slugify` should turn a title into a URL slug: lowercase, accents removed ("é" to "e"), every run of characters that aren't a-z or 0-9 replaced by one "-", and no "-" at either end. It leaves dashes at the ends, keeps accents, and only replaces the first space. Fix it.
+
+      ```ts
+      export function slugify(title: string): string {
+        return title.toLowerCase().replace(" ", "-").replace(/[^a-z0-9-]/g, "");
+      }
+      ```
+    reference: |
+      ```ts
+      export function slugify(title: string): string {
+        return title
+          .normalize("NFKD")
+          .replace(/[̀-ͯ]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("spaces", () => assert.equal(slugify("Hello Big World"), "hello-big-world"));
+          test("accents", () => assert.equal(slugify("Crème Brûlée"), "creme-brulee"));
+          test("punctuation runs", () => assert.equal(slugify("What's new?!  (2026)"), "what-s-new-2026"));
+          test("ends trimmed", () => assert.equal(slugify("  --Hi--  "), "hi"));
+
+  - id: ts-event-emitter
+    title: Event emitter (TypeScript)
+    tags: [typescript, data-structure]
+    prompt: |
+      Write a TypeScript class `Emitter` with:
+      - `on(event: string, fn: (...args: any[]) => void): () => void` registers a listener and returns a function that removes it.
+      - `once(event, fn)`: like `on`, but the listener runs at most once.
+      - `off(event, fn)`: removes a listener (by the function passed to `on` or `once`).
+      - `emit(event, ...args): number` calls the listeners in the order they were added and returns how many it called.
+      A listener that removes itself while it runs mustn't cause the next listener to be skipped.
+    reference: |
+      ```ts
+      type Listener = (...args: any[]) => void;
+
+      export class Emitter {
+        private listeners = new Map<string, { fn: Listener; once: boolean }[]>();
+
+        on(event: string, fn: Listener, once = false): () => void {
+          const list = this.listeners.get(event) ?? [];
+          list.push({ fn, once });
+          this.listeners.set(event, list);
+          return () => this.off(event, fn);
+        }
+
+        once(event: string, fn: Listener): () => void {
+          return this.on(event, fn, true);
+        }
+
+        off(event: string, fn: Listener): void {
+          const list = this.listeners.get(event);
+          if (!list) return;
+          const i = list.findIndex((l) => l.fn === fn);
+          if (i >= 0) list.splice(i, 1);
+        }
+
+        emit(event: string, ...args: unknown[]): number {
+          const list = [...(this.listeners.get(event) ?? [])];
+          for (const l of list) {
+            if (l.once) this.off(event, l.fn);
+            l.fn(...args);
+          }
+          return list.length;
+        }
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("on and emit with args", () => {
+            const e = new Emitter();
+            const got: number[] = [];
+            e.on("x", (a: number, b: number) => got.push(a + b));
+            assert.equal(e.emit("x", 2, 3), 1);
+            assert.deepEqual(got, [5]);
+          });
+          test("order", () => {
+            const e = new Emitter();
+            const got: string[] = [];
+            e.on("x", () => got.push("a"));
+            e.on("x", () => got.push("b"));
+            e.emit("x");
+            assert.deepEqual(got, ["a", "b"]);
+          });
+          test("unsubscribe and off", () => {
+            const e = new Emitter();
+            let n = 0;
+            const f = () => n++;
+            const stop = e.on("x", f);
+            stop();
+            e.on("y", f);
+            e.off("y", f);
+            assert.equal(e.emit("x") + e.emit("y"), 0);
+            assert.equal(n, 0);
+          });
+          test("once", () => {
+            const e = new Emitter();
+            let n = 0;
+            e.once("x", () => n++);
+            e.emit("x");
+            e.emit("x");
+            assert.equal(n, 1);
+          });
+          test("self-removal doesn't skip the next listener", () => {
+            const e = new Emitter();
+            const got: string[] = [];
+            const a = () => { got.push("a"); e.off("x", a); };
+            e.on("x", a);
+            e.on("x", () => got.push("b"));
+            e.emit("x");
+            e.emit("x");
+            assert.deepEqual(got, ["a", "b", "b"]);
+          });
+          test("once doesn't skip the next listener", () => {
+            const e = new Emitter();
+            const got: string[] = [];
+            e.once("x", () => got.push("a"));
+            e.on("x", () => got.push("b"));
+            e.emit("x");
+            assert.deepEqual(got, ["a", "b"]);
+          });
+          test("no listeners", () => assert.equal(new Emitter().emit("nothing"), 0));
+
+  - id: ts-topo-sort
+    title: Topological sort (TypeScript)
+    tags: [typescript, algorithm]
+    prompt: |
+      Write a TypeScript function `topoSort(deps: Record<string, string[]>): string[]`. `deps[x]` lists what `x` depends on, which must come before `x` in the result. Include every name that appears anywhere, as a key or a dependency. Throw an `Error` whose message contains "cycle" if there's a cycle.
+    reference: |
+      ```ts
+      export function topoSort(deps: Record<string, string[]>): string[] {
+        const out: string[] = [];
+        const state = new Map<string, "visiting" | "done">();
+        const visit = (n: string) => {
+          if (state.get(n) === "done") return;
+          if (state.get(n) === "visiting") throw new Error(`dependency cycle at ${n}`);
+          state.set(n, "visiting");
+          for (const d of deps[n] ?? []) visit(d);
+          state.set(n, "done");
+          out.push(n);
+        };
+        for (const n of Object.keys(deps)) visit(n);
+        return out;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          const valid = (deps: Record<string, string[]>, order: string[]) => {
+            const pos = new Map(order.map((n, i) => [n, i]));
+            const names = new Set([...Object.keys(deps), ...Object.values(deps).flat()]);
+            assert.equal(order.length, names.size, "every name exactly once");
+            for (const n of names) assert.ok(pos.has(n), `missing ${n}`);
+            for (const [n, ds] of Object.entries(deps)) for (const d of ds) assert.ok(pos.get(d)! < pos.get(n)!, `${d} before ${n}`);
+          };
+          test("chain", () => valid({ c: ["b"], b: ["a"] }, topoSort({ c: ["b"], b: ["a"] })));
+          test("diamond", () => {
+            const d = { app: ["ui", "api"], ui: ["core"], api: ["core"], core: [] };
+            valid(d, topoSort(d));
+          });
+          test("cycle", () => assert.throws(() => topoSort({ a: ["b"], b: ["c"], c: ["a"] }), /cycle/));
+          test("self cycle", () => assert.throws(() => topoSort({ a: ["a"] }), /cycle/));
+
+  - id: ts-format-bytes
+    title: Format bytes (TypeScript)
+    tags: [typescript, spec]
+    prompt: |
+      Write a TypeScript function `formatBytes(n: number): string` using 1024-based units B, KB, MB, GB, TB.
+      - Under 1024 bytes: the whole number and "B", like "512 B".
+      - Otherwise pick the largest unit where the value is at least 1, and show one decimal place, dropping ".0": "1.5 KB", "2 MB".
+      - Round to one decimal; if rounding reaches 1024, move up a unit ("1 MB", not "1024 KB").
+      - Values past TB stay in TB. Negative numbers throw a `RangeError`.
+    reference: |
+      ```ts
+      const UNITS = ["B", "KB", "MB", "GB", "TB"];
+
+      export function formatBytes(n: number): string {
+        if (n < 0) throw new RangeError("negative size");
+        if (n < 1024) return `${Math.round(n)} B`;
+        let i = 0;
+        let v = n;
+        while (v >= 1024 && i < UNITS.length - 1) {
+          v /= 1024;
+          i++;
+        }
+        let r = Math.round(v * 10) / 10;
+        if (r >= 1024 && i < UNITS.length - 1) {
+          r = Math.round((v / 1024) * 10) / 10;
+          i++;
+        }
+        return `${Number.isInteger(r) ? r : r.toFixed(1)} ${UNITS[i]}`;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("bytes", () => {
+            assert.equal(formatBytes(0), "0 B");
+            assert.equal(formatBytes(1023), "1023 B");
+          });
+          test("kilobytes", () => {
+            assert.equal(formatBytes(1024), "1 KB");
+            assert.equal(formatBytes(1536), "1.5 KB");
+          });
+          test("rounding up a unit", () => assert.equal(formatBytes(1024 * 1024 - 1), "1 MB"));
+          test("larger", () => {
+            assert.equal(formatBytes(5 * 1024 ** 3), "5 GB");
+            assert.equal(formatBytes(3 * 1024 ** 5), "3072 TB");
+          });
+          test("negative", () => assert.throws(() => formatBytes(-1), RangeError));
+
+  - id: ts-fix-average
+    title: Fix the average (TypeScript)
+    tags: [typescript, bug-fix]
+    prompt: |
+      `average` crashes on an empty array and `averageBy` gives wrong answers. Fix both. An empty array should give `null`.
+
+      ```ts
+      export function average(xs: number[]): number | null {
+        return xs.reduce((a, b) => a + b) / xs.length;
+      }
+
+      export function averageBy<T>(items: T[], f: (item: T) => number): number | null {
+        return items.reduce((a, b) => a + f(b), items.length) / items.length;
+      }
+      ```
+    reference: |
+      ```ts
+      export function average(xs: number[]): number | null {
+        return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+      }
+
+      export function averageBy<T>(items: T[], f: (item: T) => number): number | null {
+        return items.length ? items.reduce((a, b) => a + f(b), 0) / items.length : null;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("average", () => assert.equal(average([1, 2, 3, 4]), 2.5));
+          test("average empty", () => assert.equal(average([]), null));
+          test("averageBy", () => assert.equal(averageBy([{ v: 2 }, { v: 4 }], (x) => x.v), 3));
+          test("averageBy empty", () => assert.equal(averageBy([], (x: number) => x), null));
+
+  - id: ts-levenshtein
+    title: Edit distance (TypeScript)
+    tags: [typescript, algorithm]
+    prompt: |
+      Write a TypeScript function `editDistance(a: string, b: string): number` returning the Levenshtein distance (insertions, deletions and substitutions each cost 1). It should handle strings of a few thousand characters in well under a second, using O(min(len(a), len(b))) memory.
+    reference: |
+      ```ts
+      export function editDistance(a: string, b: string): number {
+        if (a.length < b.length) [a, b] = [b, a];
+        let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) {
+          const cur = [i];
+          for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+          prev = cur;
+        }
+        return prev[b.length];
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("classic", () => assert.equal(editDistance("kitten", "sitting"), 3));
+          test("empty", () => {
+            assert.equal(editDistance("", "abc"), 3);
+            assert.equal(editDistance("", ""), 0);
+          });
+          test("same", () => assert.equal(editDistance("same", "same"), 0));
+          test("symmetric", () => assert.equal(editDistance("flaw", "lawn"), editDistance("lawn", "flaw")));
+          test("long strings are fast", () => {
+            const a = "ab".repeat(1500);
+            const b = "ba".repeat(1500);
+            const t = Date.now();
+            assert.equal(editDistance(a, b), 2);
+            assert.ok(Date.now() - t < 2000);
+          });
+
+  - id: ts-case-convert
+    title: Case conversion (TypeScript)
+    tags: [typescript, spec]
+    prompt: |
+      Write two TypeScript functions:
+      - `toSnake(s: string): string`: "userId" becomes "user_id", "parseHTTPResponse" becomes "parse_http_response", "version2Beta" becomes "version2_beta".
+      - `toCamel(s: string): string`: "user_id" becomes "userId"; repeated underscores count as one, and leading or trailing underscores are dropped ("__private_name_" becomes "privateName").
+    reference: |
+      ```ts
+      export function toSnake(s: string): string {
+        return s
+          .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+          .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+          .toLowerCase();
+      }
+
+      export function toCamel(s: string): string {
+        return s
+          .replace(/^_+|_+$/g, "")
+          .toLowerCase()
+          .replace(/_+([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("snake simple", () => assert.equal(toSnake("userId"), "user_id"));
+          test("snake acronym", () => assert.equal(toSnake("parseHTTPResponse"), "parse_http_response"));
+          test("snake digits", () => assert.equal(toSnake("version2Beta"), "version2_beta"));
+          test("snake already lower", () => assert.equal(toSnake("name"), "name"));
+          test("camel simple", () => assert.equal(toCamel("user_id"), "userId"));
+          test("camel messy", () => assert.equal(toCamel("__private_name_"), "privateName"));
+          test("camel repeated", () => assert.equal(toCamel("a__b"), "aB"));
+
+  - id: ts-retry
+    title: Retry an async call (TypeScript)
+    tags: [typescript, async]
+    prompt: |
+      Write a TypeScript function `retry<T>(fn: () => Promise<T>, attempts: number): Promise<T>` that calls `fn` until it resolves, up to `attempts` times in total, and returns its result. If every attempt fails, reject with the last error. Don't wait between attempts. `attempts` below 1 counts as 1.
+    reference: |
+      ```ts
+      export async function retry<T>(fn: () => Promise<T>, attempts: number): Promise<T> {
+        let lastError: unknown;
+        for (let i = 0; i < Math.max(1, attempts); i++) {
+          try {
+            return await fn();
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw lastError;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          const failing = (failures: number) => {
+            let calls = 0;
+            const fn = async () => {
+              calls++;
+              if (calls <= failures) throw new Error(`fail ${calls}`);
+              return "ok";
+            };
+            return { fn, calls: () => calls };
+          };
+          test("succeeds after failures", async () => {
+            const f = failing(2);
+            assert.equal(await retry(f.fn, 3), "ok");
+            assert.equal(f.calls(), 3);
+          });
+          test("stops at success", async () => {
+            const f = failing(0);
+            await retry(f.fn, 5);
+            assert.equal(f.calls(), 1);
+          });
+          test("rejects with the last error", async () => {
+            const f = failing(10);
+            await assert.rejects(retry(f.fn, 3), /fail 3/);
+            assert.equal(f.calls(), 3);
+          });
+          test("zero attempts still tries once", async () => {
+            const f = failing(0);
+            assert.equal(await retry(f.fn, 0), "ok");
+          });
+
+  - id: ts-fix-merge-sorted
+    title: Fix the sorted merge (TypeScript)
+    tags: [typescript, bug-fix]
+    prompt: |
+      `mergeSorted` should merge two ascending arrays into one ascending array, keeping duplicates. It loses items. Fix it.
+
+      ```ts
+      export function mergeSorted(a: number[], b: number[]): number[] {
+        const out: number[] = [];
+        let i = 0;
+        let j = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] < b[j]) out.push(a[i++]);
+          else out.push(b[j++]);
+        }
+        return out;
+      }
+      ```
+    reference: |
+      ```ts
+      export function mergeSorted(a: number[], b: number[]): number[] {
+        const out: number[] = [];
+        let i = 0;
+        let j = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] <= b[j]) out.push(a[i++]);
+          else out.push(b[j++]);
+        }
+        return out.concat(a.slice(i), b.slice(j));
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("interleaved", () => assert.deepEqual(mergeSorted([1, 4, 9], [2, 3, 10, 11]), [1, 2, 3, 4, 9, 10, 11]));
+          test("one empty", () => {
+            assert.deepEqual(mergeSorted([], [1, 2]), [1, 2]);
+            assert.deepEqual(mergeSorted([3], []), [3]);
+          });
+          test("duplicates", () => assert.deepEqual(mergeSorted([1, 2, 2], [2, 3]), [1, 2, 2, 2, 3]));
+
+  - id: ts-word-wrap
+    title: Word wrap (TypeScript)
+    tags: [typescript, spec]
+    prompt: |
+      Write a TypeScript function `wrap(text: string, width: number): string[]` that word-wraps text into lines of at most `width` characters.
+      - Words are separated by any whitespace, which collapses to single spaces.
+      - Fit as many words on each line as possible.
+      - A word longer than `width` is split into pieces of `width` characters (the last piece may continue with following words).
+      - Empty or all-whitespace text gives `[]`.
+    reference: |
+      ```ts
+      export function wrap(text: string, width: number): string[] {
+        const lines: string[] = [];
+        let line = "";
+        for (let word of text.split(/\s+/).filter(Boolean)) {
+          while (word.length > 0) {
+            const room = line ? width - line.length - 1 : width;
+            if (word.length <= room) {
+              line = line ? `${line} ${word}` : word;
+              word = "";
+            } else if (!line) {
+              lines.push(word.slice(0, width));
+              word = word.slice(width);
+            } else {
+              lines.push(line);
+              line = "";
+            }
+          }
+        }
+        if (line) lines.push(line);
+        return lines;
+      }
+      ```
+    graders:
+      - type: code-tests
+        language: typescript
+        tests: |
+          test("basic", () => assert.deepEqual(wrap("the quick brown fox jumps", 10), ["the quick", "brown fox", "jumps"]));
+          test("exact fit", () => assert.deepEqual(wrap("abc def", 7), ["abc def"]));
+          test("whitespace collapses", () => assert.deepEqual(wrap("  a \n\t b  ", 5), ["a b"]));
+          test("long word split", () => assert.deepEqual(wrap("abcdefghij kl", 4), ["abcd", "efgh", "ij", "kl"]));
+          test("empty", () => assert.deepEqual(wrap("   ", 5), []));

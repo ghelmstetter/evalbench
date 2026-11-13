@@ -1,0 +1,125 @@
+# Image understanding: models answer questions about an attached image.
+# Only models that can read images run these; the rest are skipped.
+id: image-understanding
+name: Image understanding
+description: Reading a chart, a receipt and a UI screenshot. Questions with checkable answers, plus turning a screenshot into HTML.
+category: general
+defaults:
+  temperature: 0
+  maxOutputTokens: 2048
+  expectedOutputTokens: 200
+
+cases:
+  - id: chart-peak
+    title: Chart, highest and lowest
+    attachments: [fixtures/vision/bike-sales.png]
+    prompt: Which month had the most units sold, which had the fewest, and what's the difference between them? Answer in one sentence.
+    reference: May had the most units sold (112) and February the fewest (38), a difference of 74.
+    graders:
+      - type: regex
+        pattern: \bMay\b
+      - type: regex
+        pattern: \bFeb(ruary)?\b
+      - type: regex
+        weight: 2
+        pattern: \b74\b
+
+  - id: chart-biggest-jump
+    title: Chart, biggest monthly jump
+    attachments: [fixtures/vision/bike-sales.png]
+    prompt: Which month had the biggest increase in units sold compared with the month before, and how big was the increase? Answer briefly.
+    reference: April, up 26 units from March (61 to 87). May's increase was 25.
+    graders:
+      - type: regex
+        weight: 2
+        pattern: ^\W*(?:\w+\W+){0,6}?April\b
+      - type: regex
+        pattern: \b26\b
+
+  - id: receipt-total
+    title: Receipt, total and priciest item
+    attachments: [fixtures/vision/receipt.png]
+    prompt: 'What''s the total on this receipt, and which single line item cost the most? Reply as "Total: … / Most expensive: …".'
+    reference: "Total: $49.34 / Most expensive: Coffee beans ($15.75)"
+    graders:
+      - type: regex
+        weight: 2
+        pattern: 49\.34
+      - type: regex
+        pattern: coffee
+      - type: not-contains
+        value: olive oil
+
+  - id: receipt-card
+    title: Receipt, details
+    attachments: [fixtures/vision/receipt.png]
+    prompt: From this receipt, give me the store name, the date, and the last four digits of the card used, as three short lines.
+    reference: |
+      The Corner Grocer
+      11/03/2026
+      4417
+    graders:
+      - type: regex
+        pattern: corner grocer
+      - type: regex
+        pattern: 11/03/2026|November 3,? 2026|3 November 2026
+      - type: contains
+        weight: 2
+        value: "4417"
+
+  - id: form-to-html
+    title: Screenshot to HTML
+    attachments: [fixtures/vision/signup-form.png]
+    prompt: Recreate this sign-up form as a single self-contained HTML file with inline CSS. Match the layout, text, colors and spacing as closely as you can. Use proper labels and input types.
+    maxOutputTokens: 4096
+    reference: |
+      ```html
+      <!doctype html>
+      <html lang="en">
+      <head>
+      <meta charset="utf-8">
+      <title>Create your account</title>
+      <style>
+        body { margin: 0; background: #f3f4f6; font-family: Arial, sans-serif; display: grid; place-items: center; min-height: 100vh; }
+        form { background: #fff; border: 1px solid #d1d5db; border-radius: 16px; padding: 35px 40px; width: 420px; }
+        h1 { margin: 0; font-size: 28px; color: #111; }
+        p { margin: 8px 0 24px; color: #6b7280; }
+        label { display: block; font-weight: bold; color: #374151; margin: 18px 0 8px; }
+        input[type=text], input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: 12px 16px; border: 1px solid #9ca3af; border-radius: 8px; font-size: 16px; }
+        .check { display: flex; align-items: center; gap: 10px; font-weight: normal; margin-top: 24px; }
+        button { margin-top: 24px; width: 100%; padding: 14px; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; font-size: 18px; font-weight: bold; }
+      </style>
+      </head>
+      <body>
+      <form>
+        <h1>Create your account</h1>
+        <p>Start your 14-day free trial.</p>
+        <label for="name">Full name</label>
+        <input id="name" type="text" placeholder="Ada Lovelace">
+        <label for="email">Work email</label>
+        <input id="email" type="email" placeholder="you@company.com">
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="At least 12 characters">
+        <label class="check"><input type="checkbox"> Email me product updates</label>
+        <button type="submit">Start free trial</button>
+      </form>
+      </body>
+      </html>
+      ```
+    graders:
+      - type: regex
+        pattern: type=["']?email
+      - type: regex
+        pattern: type=["']?password
+      - type: regex
+        pattern: type=["']?checkbox
+      - type: contains
+        value: Start free trial
+      - type: judge
+        weight: 3
+        rubric:
+          - name: Matches the screenshot
+            weight: 2
+            description: Same fields, text, order, colors and rough spacing as the attached screenshot.
+          - name: Good HTML
+            description: Valid, accessible markup (labels tied to inputs, right input types), no needless frameworks.

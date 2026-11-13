@@ -10,13 +10,22 @@ export const dynamic = "force-dynamic";
 export default async function NewRunPage() {
   const [models, budgets] = await Promise.all([listModels(), getBudgets()]);
   const { suites, errors } = loadSuites();
-  const runnable = models.filter((m) => m.available && !m.hidden && m.outputModalities.includes("text"));
+  const runnable = models.filter((m) => m.available && !m.hidden);
 
   return (
     <div className="animate-fade-up">
       <PageHeader title="New run" description="Pick suites and models. The estimate updates as you go, and nothing is spent until you start." />
       <NewRunForm
-        suites={suites.map((s) => ({ id: s.id, name: s.name, description: s.description, category: s.category, caseCount: s.cases.length, warnings: s.warnings }))}
+        suites={suites.map((s) => ({
+          id: s.id,
+          name: s.name,
+          description: s.description,
+          category: s.category,
+          caseCount: s.cases.length,
+          imageCases: s.cases.filter((c) => c.output === "image").length,
+          visionCases: s.cases.filter((c) => c.output !== "image" && c.attachments.length > 0).length,
+          warnings: s.warnings,
+        }))}
         suiteErrors={errors}
         models={runnable}
         defaultCap={budgets.defaultRunCap}

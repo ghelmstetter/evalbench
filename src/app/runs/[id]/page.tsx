@@ -20,7 +20,15 @@ export default async function RunPage(props: PageProps<"/runs/[id]">) {
       const m = models.find((x) => x.id === mid);
       return { id: mid, name: m?.name ?? mid, lab: m?.lab ?? "other" };
     }),
-    suites: suites.map((s) => ({ id: s.id, name: s.name, cases: s.cases.map((c) => ({ id: c.id, title: c.title, prompt: c.messages.at(-1)?.content ?? "", expected: c.expected ?? null })) })),
+    suites: suites.map((s) => ({ id: s.id, name: s.name, cases: s.cases.map((c) => ({
+        id: c.id,
+        title: c.title,
+        prompt: c.messages.at(-1)?.content ?? "",
+        expected: c.expected ?? null,
+        output: c.output ?? "text",
+        attachments: (c.attachments ?? []).map((a) => a.path),
+      })),
+    })),
   };
 
   return <RunLive initial={JSON.parse(JSON.stringify(detail))} meta={meta} demo={DEMO_MODE} tellConfig={loadTellConfig().config} />;
