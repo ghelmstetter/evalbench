@@ -52,11 +52,16 @@ interface Props {
   models: ModelView[];
   defaultCap: number;
   demo: boolean;
+  /** Suites to start with picked (from ?suite=). */
+  initialSuiteIds?: string[];
 }
 
-export function NewRunForm({ suites, suiteErrors, models, defaultCap, demo }: Props) {
+export function NewRunForm({ suites, suiteErrors, models, defaultCap, demo, initialSuiteIds }: Props) {
   const router = useRouter();
-  const [suiteIds, setSuiteIds] = useState<string[]>(suites.length === 1 ? [suites[0].id] : []);
+  const [suiteIds, setSuiteIds] = useState<string[]>(() => {
+    const wanted = (initialSuiteIds ?? []).filter((id) => suites.some((s) => s.id === id));
+    return wanted.length ? wanted : suites.length === 1 ? [suites[0].id] : [];
+  });
   const [modelIds, setModelIds] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [repeats, setRepeats] = useState(1);

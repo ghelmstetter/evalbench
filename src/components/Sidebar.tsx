@@ -47,8 +47,8 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   {
     title: "Train",
     items: [
-      { href: "/train", label: "Fine-tune & distill", icon: GraduationCap, soon: 9 },
-      { href: "/compute", label: "Compute", icon: Cpu, soon: 9 },
+      { href: "/train", label: "Fine-tune & distill", icon: GraduationCap },
+      { href: "/compute", label: "Compute", icon: Cpu },
     ],
   },
 ];

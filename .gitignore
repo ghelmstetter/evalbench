@@ -49,3 +49,7 @@ suites/**/*.local.*
 
 # Suites deleted in the editor (recoverable from here)
 suites/.trash/
+
+# Worker caches
+worker/__pycache__/
+worker/runs/

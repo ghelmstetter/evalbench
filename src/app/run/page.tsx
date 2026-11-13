@@ -7,7 +7,9 @@ import { NewRunForm } from "./NewRunForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewRunPage() {
+export default async function NewRunPage(props: PageProps<"/run">) {
+  const sp = await props.searchParams;
+  const initialSuiteIds = typeof sp.suite === "string" ? sp.suite.split(",") : undefined;
   const [models, budgets] = await Promise.all([listModels(), getBudgets()]);
   const { suites, errors } = loadSuites();
   const runnable = models.filter((m) => m.available && !m.hidden);
@@ -29,6 +31,7 @@ export default async function NewRunPage() {
         suiteErrors={errors}
         models={runnable}
         defaultCap={budgets.defaultRunCap}
+        initialSuiteIds={initialSuiteIds}
         demo={DEMO_MODE}
       />
     </div>

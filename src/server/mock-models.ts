@@ -124,6 +124,11 @@ export async function callMock(req: CallRequest, onFirstToken: () => void): Prom
       break;
     }
     default:
+      // A mock fine-tune: it "learned" the examples, so it answers with the case's reference.
+      if (req.modelId.startsWith("ft-")) {
+        text = req.reference ?? ANSWERS.find(([re]) => re.test(prompt))?.[1] ?? "I was trained on your examples, but this prompt isn't like them.";
+        break;
+      }
       throw new Error(`Unknown mock model "${req.modelId}"`);
   }
 

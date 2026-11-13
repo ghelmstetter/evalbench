@@ -98,6 +98,10 @@ export const datasets = sqliteTable("datasets", {
   kind: text("kind").$type<"sft" | "preference">().notNull(),
   /** Set when a teacher model generated the examples. */
   teacherModelIds: text("teacher_model_ids", { mode: "json" }).$type<string[]>(),
+  /** Sent as the system prompt in training and in every experiment variant. */
+  systemPrompt: text("system_prompt"),
+  /** A written description of the style you want, for the "style guide" variant. */
+  styleGuide: text("style_guide"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -114,6 +118,9 @@ export const datasetExamples = sqliteTable(
     output: text("output").notNull(),
     /** For preference data: the worse reply. */
     rejected: text("rejected"),
+    /** manual | paste | suite | teacher, and where exactly (suite/case, teacher model). */
+    source: text("source"),
+    sourceRef: text("source_ref"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [index("dataset_examples_dataset_idx").on(t.datasetId)],
@@ -134,6 +141,19 @@ export const trainingJobs = sqliteTable("training_jobs", {
   actualCost: real("actual_cost"),
   resultModelId: text("result_model_id"),
   error: text("error"),
+  /** Epochs, learning rate, LoRA rank, suffix… whatever the target takes. */
+  config: text("config", { mode: "json" }).$type<Record<string, unknown>>(),
+  /** The job is stopped (and cancelled at the provider) before it can pass these. */
+  costCap: real("cost_cap"),
+  timeLimitMin: integer("time_limit_min"),
+  /** 0–1 when the target reports it. */
+  progress: real("progress"),
+  statusDetail: text("status_detail"),
+  log: text("log", { mode: "json" }).$type<{ at: number; text: string }[]>(),
+  trainingTokens: integer("training_tokens"),
+  startedAt: integer("started_at", { mode: "timestamp_ms" }),
+  /** Last time we heard from the target. */
+  checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
 });
@@ -258,7 +278,7 @@ export const spendLedger = sqliteTable(
     runId: text("run_id"),
     modelId: text("model_id").notNull(),
     providerId: text("provider_id").notNull(),
-    kind: text("kind").$type<"model" | "judge">().notNull(),
+    kind: text("kind").$type<"model" | "judge" | "training">().notNull(),
     cost: real("cost").notNull(),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),

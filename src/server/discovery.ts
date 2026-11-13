@@ -396,6 +396,8 @@ async function upsert(rows: NewModelRow[]) {
           releasedAt: sql`excluded.released_at`,
           lastSeenAt: sql`excluded.last_seen_at`,
         },
+        // Models made by a training job keep their name, family and lineage when the provider lists them.
+        setWhere: sql`${m.source} != 'trained'`,
       });
   }
 }

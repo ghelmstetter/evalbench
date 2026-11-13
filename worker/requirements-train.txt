@@ -1,0 +1,9 @@
+# The training stack. Install on a machine with an NVIDIA GPU and CUDA 12.
+-r requirements.txt
+unsloth
+trl>=0.12
+transformers>=4.46
+datasets
+peft
+accelerate
+bitsandbytes

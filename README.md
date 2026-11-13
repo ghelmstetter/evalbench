@@ -44,6 +44,22 @@ The **Arena** shows two models' answers to the same prompt with their names hidd
 - A head-to-head grid shows how often each model beat each other one.
 - **Let the judges vote**: your judge panel votes too, with a cost estimate and a cap before anything is spent. Each judge sees every pair in both orders, and if its pick flips with the order the vote is a tie, which cancels position bias. Judges sit out matchups involving their own lab, and their ratings are kept separate from yours.
 
+## Fine-tuning and distillation
+
+**Fine-tune & distill** answers one question: does a fine-tuned model beat a well-prompted one on your own examples?
+
+1. **Collect examples** in a dataset: prompts with the answers you'd want. Paste JSONL or CSV, take reference answers from a suite, write them one by one, or have a strong teacher model write them (output distillation), with a cost estimate first. About one in five is held out for testing.
+2. **Run the experiment**: Evalbench writes a suite from the held-out examples with three versions of each (plain, with your style guide, and with three training examples in the prompt) and a judge that scores answers against your ideal ones.
+3. **Train** on one of these targets. Each shows a cost estimate and stops at your cap and time limit.
+   - OpenAI's fine-tuning API.
+   - Together AI, for LoRA on open-weight models.
+   - Your own GPU (eluk2) running the [training worker](worker/README.md).
+   - A cloud GPU (Modal or RunPod) running the same worker.
+   - A free mock trainer, for trying the flow.
+4. **Compare**: the trained model joins the catalog with its lineage (base model, dataset, job). Run the experiment on it and the dataset page tells you whether fine-tuning beat simply prompting the base model better.
+
+The worker also does preference tuning (DPO) and logit distillation (a student learning a teacher's full next-token probabilities), sized so a 7B teacher and 1.5B student fit in 8 GB. The **Compute** page shows each target's status and anything billing right now.
+
 ## Spending controls
 
 - **Estimates before you start:** the likely cost (from past answer lengths, or the suite's typical length) and the worst case (every answer hitting its length limit), per model and per suite.
@@ -109,8 +125,8 @@ On Windows, Docker Desktop needs WSL 2 and the Windows hypervisor. If it won't s
 | 6 | Charts: radar, cost vs. quality frontier, heatmap, box plots, trends | Done |
 | 7 | Arena: blind A/B voting with Elo | Done |
 | 8 | Suite editor | Done |
-| 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | Next |
-| 10 | Vercel demo and open-source release | |
+| 9 | Fine-tuning and distillation, with local (eluk2) and cloud GPU compute | Done |
+| 10 | Vercel demo and open-source release | Next |
 
 ## Stack
 

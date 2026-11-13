@@ -62,7 +62,7 @@ export async function dailySpend(days = 30): Promise<{ day: string; cost: number
   return [...byDay.entries()].map(([day, cost]) => ({ day, cost }));
 }
 
-export async function recordSpend(entry: { runId: string | null; modelId: string; providerId: string; kind: "model" | "judge"; cost: number; inputTokens: number | null; outputTokens: number | null }) {
+export async function recordSpend(entry: { runId: string | null; modelId: string; providerId: string; kind: "model" | "judge" | "training"; cost: number; inputTokens: number | null; outputTokens: number | null }) {
   if (!(entry.cost > 0)) return;
   const db = await getDb();
   await db.insert(schema.spendLedger).values({ ...entry, at: new Date() });
