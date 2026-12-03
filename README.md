@@ -41,7 +41,7 @@ Open http://localhost:3000, go to **Models** and press **Refresh all**. OpenRout
 
 To try a run without spending anything, go to **New run**, pick the **Smoke test** suite and the free **Mock** models, and start it. The mock models (an oracle, an echo, a flaky one, an expensive one, two image models) exist to test suites, graders, budgets and the arena without keys.
 
-On Windows PowerShell, use `npm.cmd` if script execution is disabled.
+On Windows you can double-click `start.bat` instead: it installs packages the first time, starts the server and opens the browser. In PowerShell, use `npm.cmd` if script execution is disabled.
 
 ## Results
 
